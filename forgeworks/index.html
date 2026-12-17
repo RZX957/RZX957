@@ -1,0 +1,35 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1" />
+<title>FORGEWORKS — Metalworking Simulator</title>
+<link rel="stylesheet" href="/src/style.css" />
+</head>
+<body>
+<div id="app"></div>
+<div id="hud"></div>
+<div id="title">
+  <div class="t-inner">
+    <div class="t-kicker">A high-fidelity metalworking simulation</div>
+    <h1>FORGE<b>WORKS</b></h1>
+    <div class="t-sub">Forge · Weld · Cast · Grind · Crush — 18 metals, real physics, every spark procedural.</div>
+    <div class="t-btns">
+      <button class="btn primary big" id="btn-free">Free Forge</button>
+      <button class="btn big" id="btn-career">Career</button>
+      <button class="btn big" id="btn-help">How to play</button>
+      <button class="btn big hidden" id="btn-board">Job board</button>
+    </div>
+    <div id="help" class="hidden glass">
+      <p><b>1–5</b> switch stations · <b>Right-drag</b> orbit · <b>Wheel/Middle</b> zoom · <b>C</b> job board · <b>P</b> photo mode · <b>Esc</b> close</p>
+      <p><b>Forge:</b> hold <b>F</b> (or the button) to push the bar into the fire, <b>B</b> bellows. Hold the mouse on the bar to raise the hammer, release to strike. <b>R</b> rotate 90°, <b>E</b> hammer face/peen, <b>T</b> twist, <b>Q</b> quench, <b>G</b> grind scale off.</p>
+      <p><b>Weld:</b> hold mouse to strike an arc and drag along the seam. Wheel = amperage. Keep speed, distance and angle steady.</p>
+      <p><b>Foundry:</b> fire the furnace, wait for the melt, then drag up to tilt the crucible and pour. Break the mold to reveal the casting.</p>
+      <p><b>Grind:</b> hold mouse to press the work into the wheel. Spark-test, cut through, or polish to a mirror.</p>
+      <p><b>Press:</b> hold mouse to drive the 50-tonne ram. Ductile metals flow, brittle ones explode.</p>
+    </div>
+  </div>
+</div>
+<script type="module" src="/src/main.js"></script>
+</body>
+</html>
