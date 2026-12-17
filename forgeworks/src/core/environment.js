@@ -106,7 +106,7 @@ function buildEnvMap(renderer) {
 export function buildWorkshop(engine) {
   const { scene, renderer } = engine;
   scene.background = new THREE.Color(0x060504);
-  scene.fog = new THREE.FogExp2(0x0b0908, 0.045);
+  scene.fog = new THREE.FogExp2(0x0b0908, 0.03);
   scene.environment = buildEnvMap(renderer);
   scene.environmentIntensity = 0.55;
 
@@ -174,7 +174,7 @@ export function buildWorkshop(engine) {
 
   // a work lamp over every station
   for (const x of Object.values(STATIONS_X)) {
-    const lamp = new THREE.SpotLight(0xffe2b8, 18, 9, 0.62, 0.6, 1.6);
+    const lamp = new THREE.SpotLight(0xffe2b8, 7, 9, 0.62, 0.6, 1.6);
     lamp.position.set(x + 0.4, 4.2, 1.6);
     lamp.target.position.set(x, 0.8, 0);
     lamp.castShadow = true;

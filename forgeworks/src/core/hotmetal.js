@@ -35,7 +35,7 @@ export function createHotMetalMaterial(metal, opts = {}) {
   });
   const uniforms = {
     uScaleColor: { value: new THREE.Color().setRGB(...(metal.scaleColor || [0.1, 0.1, 0.1])) },
-    uGlowGain: { value: opts.glowGain ?? (metal.noGlow ? 0.25 : 1.0) },
+    uGlowGain: { value: opts.glowGain ?? (metal.noGlow ? 0.4 : 2.4) },
     uPattern: { value: opts.pattern ?? (metal.pattern || 0) },
     uPatternScale: { value: opts.patternScale ?? 60.0 },
     uPatternLayers: { value: opts.patternLayers ?? 64.0 },

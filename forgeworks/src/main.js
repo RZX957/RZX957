@@ -183,7 +183,7 @@ function frame() {
   for (const m of ctx.hotMaterials) if (m.userData.uniforms) m.userData.uniforms.uTime.value = t;
   // spark light
   const glow = sparks.glow;
-  sparkLight.intensity = Math.min(25, glow * 0.06);
+  sparkLight.intensity = Math.min(6, glow * 0.02);
   if (glow > 0) { sparkLight.position.copy(sparks.centroid); blackbodyChroma(1250, sparkCol); sparkLight.color.copy(sparkCol); }
   engine.render(rawDt);
   requestAnimationFrame(frame);

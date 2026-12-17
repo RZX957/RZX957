@@ -112,7 +112,7 @@ export class Engine {
     this.composer = new EffectComposer(renderer, rt);
     this.renderPass = new RenderPass(this.scene, this.camera);
     this.composer.addPass(this.renderPass);
-    this.bloom = new UnrealBloomPass(new THREE.Vector2(size.x, size.y), 0.55, 0.55, 0.92);
+    this.bloom = new UnrealBloomPass(new THREE.Vector2(size.x, size.y), 0.38, 0.42, 1.0);
     this.composer.addPass(this.bloom);
     this.haze = new ShaderPass(HazeShader);
     this.composer.addPass(this.haze);
