@@ -63,6 +63,7 @@ function selectStation(id, params = {}) {
   engine.helmetTarget = 0; engine.exposureTarget = 1; engine.slowmo = 1;
   active = next;
   active.active = true;
+  workshop.focus(id);
   hud.setTabs(stations, id, (sid) => { audio.ui(); selectStation(sid); });
   const c = game.activeContract;
   active.enter({ ...params, contract: c && c.station === id ? c : null });

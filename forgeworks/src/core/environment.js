@@ -172,14 +172,19 @@ export function buildWorkshop(engine) {
   scene.add(key);
   scene.add(key.target);
 
-  // a work lamp over every station
-  for (const x of Object.values(STATIONS_X)) {
+  // a work lamp over every station. Only ONE shadow-casting "hero" spot exists; it follows
+  // the active station (see focus()), the others are unshadowed fill. Shadow passes: 2 not 6.
+  const lamps = {};
+  const hero = new THREE.SpotLight(0xffe2b8, 7, 9, 0.62, 0.6, 1.6);
+  hero.castShadow = true;
+  hero.shadow.mapSize.set(2048, 2048);
+  hero.shadow.bias = -0.0004; hero.shadow.normalBias = 0.01;
+  scene.add(hero, hero.target);
+  for (const [id, x] of Object.entries(STATIONS_X)) {
     const lamp = new THREE.SpotLight(0xffe2b8, 7, 9, 0.62, 0.6, 1.6);
     lamp.position.set(x + 0.4, 4.2, 1.6);
     lamp.target.position.set(x, 0.8, 0);
-    lamp.castShadow = true;
-    lamp.shadow.mapSize.set(1024, 1024);
-    lamp.shadow.bias = -0.0005;
+    lamps[id] = lamp;
     scene.add(lamp, lamp.target);
     const shade = new THREE.Mesh(new THREE.ConeGeometry(0.22, 0.22, 24, 1, true), new THREE.MeshStandardMaterial({ color: 0x2b3a2c, metalness: 0.6, roughness: 0.5, side: THREE.DoubleSide }));
     shade.position.copy(lamp.position); shade.position.y += 0.08; group.add(shade);
@@ -200,8 +205,14 @@ export function buildWorkshop(engine) {
   const dust = new THREE.Points(dustGeo, dustMat);
   group.add(dust);
 
+  const focus = (id) => {
+    for (const [k, l] of Object.entries(lamps)) l.intensity = k === id ? 0 : 7;
+    const l = lamps[id]; if (!l) return;
+    hero.position.copy(l.position); hero.target.position.copy(l.target.position); hero.target.updateMatrixWorld();
+  };
+  focus('forge');
   return {
-    group, key,
+    group, key, focus,
     update(dt, t) {
       const p = dustGeo.attributes.position.array;
       for (let i = 0; i < N; i++) {
