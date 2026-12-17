@@ -228,6 +228,10 @@ export class ForgeStation extends Station {
     g.add(this.holder);
     this.barPivot = new THREE.Group(); // rolls about the bar axis
     this.holder.add(this.barPivot);
+    // target blueprint floats just behind the bar (never overlaps the white-hot glow)
+    this.ghostGroup = new THREE.Group();
+    this.ghostGroup.position.set(0, 0.03, -0.065);
+    this.holder.add(this.ghostGroup);
     const tongMat = new THREE.MeshPhysicalMaterial({ color: new THREE.Color().setRGB(0.12, 0.12, 0.12), metalness: 1, roughness: 0.55 });
     for (const s of [-1, 1]) {
       const rein = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.012, 0.012), tongMat);
@@ -237,7 +241,12 @@ export class ForgeStation extends Station {
       jaw.position.set(-0.012, s * 0.014, 0); this.holder.add(jaw);
     }
     // ghost (target) mesh
-    this.ghostMat = new THREE.MeshBasicMaterial({ color: 0x66ccff, wireframe: true, transparent: true, opacity: 0.18, depthWrite: false });
+    this.ghostMat = new THREE.ShaderMaterial({
+      uniforms: { uTime: { value: 0 } },
+      vertexShader: 'varying vec3 vN; varying vec3 vV; void main(){ vec4 mv = modelViewMatrix * vec4(position,1.0); vN = normalize(normalMatrix * normal); vV = -mv.xyz; gl_Position = projectionMatrix * mv; }',
+      fragmentShader: 'uniform float uTime; varying vec3 vN; varying vec3 vV; void main(){ float f = pow(1.0 - abs(dot(normalize(vN), normalize(vV))), 2.0); float scan = 0.6 + 0.4 * sin(gl_FragCoord.y * 0.6 - uTime * 6.0); gl_FragColor = vec4(vec3(0.2, 0.7, 1.0) * (0.12 + 1.5 * f) * scan, 1.0); }',
+      transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide,
+    });
     this._newBar('mild');
   }
 
@@ -263,7 +272,8 @@ export class ForgeStation extends Station {
   }
 
   _updateGhost() {
-    if (this.ghost) { this.barPivot.remove(this.ghost); this.ghost.geometry.dispose(); this.ghost = null; }
+    if (this.ghost) { this.ghostGroup.remove(this.ghost); this.ghost.geometry.dispose(); this.ghost = null; }
+    if (this.ghostEdges) { this.ghostGroup.remove(this.ghostEdges); this.ghostEdges.geometry.dispose(); this.ghostEdges = null; }
     if (!this.targetId) return;
     const T = TARGETS[this.targetId];
     const gb = new ForgedBar(this.bar.m, { N: 80, length: 0.22 });
@@ -281,7 +291,11 @@ export class ForgeStation extends Station {
     gb.rebuild();
     this.ghost = new THREE.Mesh(gb.geometry, this.ghostMat);
     this.ghost.renderOrder = 3;
-    this.barPivot.add(this.ghost);
+    this.ghostGroup.add(this.ghost);
+    if (!this.ghostLineMat) this.ghostLineMat = new THREE.LineBasicMaterial({ color: new THREE.Color(0.35, 1.6, 2.6), transparent: true, opacity: 0.9, depthWrite: false });
+    this.ghostEdges = new THREE.LineSegments(new THREE.EdgesGeometry(gb.geometry, 25), this.ghostLineMat);
+    this.ghostEdges.renderOrder = 4;
+    this.ghostGroup.add(this.ghostEdges);
   }
 
   _sampleBar(key, u) {
@@ -788,6 +802,8 @@ export class ForgeStation extends Station {
     if (b.dirty) b.rebuild(); else b.refreshHeat();
     this.etch += (this.etchTarget - this.etch) * (1 - Math.exp(-rawDt * 0.8));
     this.barMat.userData.uniforms.uEtch.value = this.etch;
+    this.ghostMat.uniforms.uTime.value = t;
+    this.ghostGroup.visible = this.pose === 'anvil';
     if (this.targetId && (b.blows !== this._ghostBlows)) { this._ghostBlows = b.blows; this._updateGhost(); }
     this._fireVisuals(t, rawDt);
     // heat haze over hot metal and the fire
