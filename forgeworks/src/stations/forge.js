@@ -427,7 +427,7 @@ export class ForgeStation extends Station {
     this.barMat.userData.uniforms.uPatternLayers.value = b.layers;
     ctx.hud.toast(`Folded & forge-welded — <b>${b.layers} layers</b>`, 'good');
     const wp = this._stationWorld(b.N >> 1);
-    ctx.sparks.emit({ pos: wp, dir: new THREE.Vector3(0, 1, 0.3).normalize(), spread: 1.4, speed: [2, 6], count: 900, temp: [1350, 1700], life: [0.3, 0.9], size: 0.0018, profile: m.spark });
+    ctx.sparks.emit({ pos: wp, dir: new THREE.Vector3(0, 1, 0.3).normalize(), spread: 1.4, speed: [2, 6], count: 450, temp: [1350, 1700], life: [0.3, 0.9], size: 0.0018, profile: m.spark });
     ctx.audio.clang({ pitch: 0.9, damping: 0.002, strength: 1, hot: 0.85, anvilRing: 0.3 });
     ctx.engine.addTrauma(0.5); ctx.engine.addHitstop(0.08); ctx.engine.addFlash(0.4, 0.25, 0.1);
     this._updateGhost();

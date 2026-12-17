@@ -46,7 +46,7 @@ export class SparkSystem {
     this.geo = geo;
 
     this.material = new THREE.ShaderMaterial({
-      uniforms: { uShutter: { value: 1 / 40 }, uGain: { value: 3.0 }, uPixel: { value: 0.0009 } },
+      uniforms: { uShutter: { value: 1 / 40 }, uGain: { value: 2.2 }, uPixel: { value: 0.0009 } },
       vertexShader: /* glsl */`
         attribute vec3 iPos; attribute vec3 iVel; attribute vec2 iData;
         uniform float uShutter, uPixel;

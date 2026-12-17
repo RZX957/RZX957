@@ -88,7 +88,10 @@ float fw_pattern() {
   float layers;
   if (uPattern < 1.5) {
     // pattern-welded layers stacked through the thickness, wavy from hammering
-    layers = sin(3.14159 * ((q.y + 0.5) * uPatternLayers + warp * 6.0 + sin(q.x * 1.7) * 1.5));
+    // hammer waviness cuts the layer stack at the surface -> woodgrain contour ladder
+    float wav = warp * (2.0 + uPatternLayers * 0.22) + sin(q.x * 1.7 + q.z * 3.0) * (0.6 + uPatternLayers * 0.03)
+              + (fw_fbm(vec3(q.x * 3.0, q.z * 9.0, 1.7)) - 0.5) * uPatternLayers * 0.08;
+    layers = sin(3.14159 * ((q.y + 0.5) * uPatternLayers + wav));
   } else {
     // Widmanstätten: interlocking kamacite plates at three orientations
     vec3 p = vec3(q.x, q.y * 8.0, q.z * 8.0) * 1.4;
@@ -103,7 +106,7 @@ float fw_pattern() {
 float fwScale = fw_scaleMask();
 float fwPat = fw_pattern();
 // etched pattern: nickel-rich layers stay bright, carbon layers go dark grey
-diffuseColor.rgb *= mix(1.0, mix(0.35, 1.05, smoothstep(-0.2, 0.2, fwPat)), uEtch * step(0.5, uPattern));
+diffuseColor.rgb *= mix(1.0, mix(0.22, 1.08, smoothstep(-0.55, 0.55, fwPat)), uEtch * step(0.5, uPattern));
 // thin-film temper / heat tint on clean metal
 vec3 fwTint = fw_temperTint(vHeat.z);
 diffuseColor.rgb *= mix(vec3(1.0), fwTint, uHeatTint * (1.0 - fwScale));
