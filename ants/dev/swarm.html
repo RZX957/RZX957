@@ -1,0 +1,17 @@
+<!doctype html><html><head><meta charset="utf-8"><style>html,body{margin:0;height:100%;background:#1a140f}</style></head>
+<body><script type="module">
+import * as THREE from 'three';
+import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
+import { createAntSwarmMesh } from '/src/lib/antModel.js';
+const r = new THREE.WebGLRenderer({ antialias: true }); r.setSize(innerWidth, innerHeight);
+r.toneMapping = THREE.ACESFilmicToneMapping; document.body.appendChild(r.domElement);
+const s = new THREE.Scene(); s.background = new THREE.Color(0x6b5640);
+s.environment = new THREE.PMREMGenerator(r).fromScene(new RoomEnvironment(), 0.04).texture;
+const c = new THREE.PerspectiveCamera(30, innerWidth/innerHeight, 0.01, 50); c.position.set(1.5,2.2,3.2); c.lookAt(0,0,0);
+s.add(new THREE.DirectionalLight(0xffffff, 2).translateY(3));
+const sw = createAntSwarmMesh(4); s.add(sw.mesh);
+const m = new THREE.Matrix4();
+for (let i=0;i<4;i++){ m.makeTranslation((i-1.5)*0.9,0,0); sw.mesh.setMatrixAt(i,m); sw.setGait(i, i<2?0:0.3); }
+for (let k=0;k<20;k++) sw.update(1/60);
+r.render(s,c); console.log('verts', sw.mesh.geometry.attributes.position.count, 'bs', JSON.stringify(sw.mesh.geometry.boundingSphere));
+</script></body></html>

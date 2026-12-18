@@ -32,6 +32,10 @@ export const LensShader = {
     uMouse: { value: new THREE.Vector2(0.5, 0.5) },
     uSaturation: { value: 1.08 },
     uWarm: { value: 0.06 },
+    uLoupe: { value: new THREE.Vector3(0.5, 0.5, 0) }, // x, y (uv), enabled 0…1
+    uLoupeRadius: { value: 0.16 },    // fraction of screen height
+    uLoupeMag: { value: 2.0 },
+    uRipple: { value: new THREE.Vector4(0.5, 0.5, -10, 0) }, // x, y, startTime, strength
   },
   vertexShader: /* glsl */`
     varying vec2 vUv;
@@ -42,6 +46,7 @@ export const LensShader = {
     uniform sampler2D tDiffuse; uniform vec2 uResolution; uniform float uTime;
     uniform float uFisheye, uZoom, uCA, uFocusY, uFocusWidth, uFocusFalloff, uMaxBlur, uFocusAngle;
     uniform float uGlass, uVignette, uGrain, uPorthole, uSaturation, uWarm; uniform vec2 uMouse;
+    uniform vec3 uLoupe; uniform float uLoupeRadius, uLoupeMag; uniform vec4 uRipple;
     varying vec2 vUv;
 
     float hash(vec2 p){ p = fract(p*vec2(123.34, 456.21)); p += dot(p, p+45.32); return fract(p.x*p.y); }
@@ -84,6 +89,23 @@ export const LensShader = {
     void main(){
       vec2 uv = vUv;
       float asp = uResolution.x/uResolution.y;
+      // ── glass-tap ripple (a damped ring travelling outwards)
+      float rt = uTime - uRipple.z;
+      if (rt > 0.0 && rt < 2.5 && uRipple.w > 0.0) {
+        vec2 rd = (uv - uRipple.xy) * vec2(asp, 1.0); float rl = length(rd);
+        float wave = sin((rl - rt * 0.55) * 60.0) * exp(-rt * 2.2) * exp(-abs(rl - rt * 0.55) * 18.0);
+        uv += (rd / max(rl, 1e-4)) * wave * 0.006 * uRipple.w / vec2(asp, 1.0);
+      }
+      // ── magnifying loupe
+      vec2 ld = (uv - uLoupe.xy) * vec2(asp, 1.0);
+      float lr = length(ld) / uLoupeRadius;
+      float inLoupe = uLoupe.z * (1.0 - smoothstep(0.985, 1.0, lr));
+      float loupeEdge = uLoupe.z * smoothstep(0.80, 1.0, lr) * (1.0 - smoothstep(1.0, 1.02, lr));
+      if (inLoupe > 0.0) {
+        float m = uLoupeMag * (1.0 - 0.35 * lr * lr);          // stronger at centre → convex lens
+        vec2 luv = uLoupe.xy + (uv - uLoupe.xy) / m;
+        uv = mix(uv, luv, inLoupe);
+      }
       // ── porthole geometry
       vec2 pc = (uv - 0.5) * vec2(asp, 1.0);
       float pr = length(pc);
@@ -98,7 +120,7 @@ export const LensShader = {
       vec2 uvG = barrel(uv, k);
       vec2 uvB = barrel(uv, k - ca);
 
-      float b = blurAmount(uv);
+      float b = blurAmount(uv) * (1.0 - inLoupe);
       float rad = b * uMaxBlur;
       vec3 col;
       if (rad > 0.6) {
@@ -131,6 +153,18 @@ export const LensShader = {
       float glassAmt = uGlass * (smudge * 0.06 + print * 0.05 + scratch * 0.18 + sheen * 0.05);
       col = mix(col, col * 0.85 + glassTint * 0.35, glassAmt);
       col += glassTint * sheen * 0.035 * uGlass;
+
+      // ── loupe rim: dark bevel, inner glint, outer drop shadow
+      if (uLoupe.z > 0.0) {
+        vec2 lp = ld / uLoupeRadius;
+        float glint = pow(max(0.0, dot(normalize(lp + 1e-4), normalize(vec2(-0.5, 0.85)))), 10.0);
+        col *= 1.0 - 0.55 * loupeEdge;
+        col += vec3(1.0, 0.9, 0.75) * glint * smoothstep(0.88, 0.98, lr) * (1.0 - smoothstep(0.98, 1.0, lr)) * 0.9 * uLoupe.z;
+        float ring = smoothstep(0.985, 1.0, lr) * (1.0 - smoothstep(1.0, 1.035, lr));
+        col = mix(col, vec3(0.75, 0.6, 0.42) * 0.35, ring * uLoupe.z);
+        float shadow = smoothstep(1.0, 1.02, lr) * (1.0 - smoothstep(1.02, 1.25, lr));
+        col *= 1.0 - shadow * 0.45 * uLoupe.z;
+      }
 
       // ── porthole rim (refractive dark brass ring + caustic highlight)
       if (uPorthole > 0.0) {

@@ -136,8 +136,8 @@ function latheZ(z0, z1, rFn, { seg = 48, rings = 40, yScale = () => 1, xScale = 
 }
 const egg = (t, a = 1) => Math.pow(Math.sin(Math.PI * t), 0.62) * (1 + a * 0.18 * (0.5 - t));
 
-function taperedSegment(len, r0, r1, radial = 10) {
-  const g = new THREE.CylinderGeometry(r1, r0, len, radial, 4, false);
+function taperedSegment(len, r0, r1, radial = 10, hs = 4) {
+  const g = new THREE.CylinderGeometry(r1, r0, len, radial, hs, false);
   g.translate(0, len / 2, 0);
   // slight bulge in the middle (femora are club-like)
   const p = g.attributes.position;
@@ -149,8 +149,8 @@ function taperedSegment(len, r0, r1, radial = 10) {
   return g;
 }
 
-function mandibleGeometry(len, width, curl) {
-  const g = new THREE.CylinderGeometry(0.0025, width, len, 10, 12);
+function mandibleGeometry(len, width, curl, radial = 10, hs = 12) {
+  const g = new THREE.CylinderGeometry(0.0025, width, len, radial, hs);
   g.translate(0, len / 2, 0);
   const p = g.attributes.position;
   for (let i = 0; i < p.count; i++) {
@@ -189,7 +189,8 @@ export function createAnt(o = {}) {
   const caste = CASTES[o.caste || 'worker'];
   const pal = typeof o.palette === 'object' ? o.palette : PALETTES[o.palette || 'formica'];
   const detail = o.detail ?? 1;
-  const SEG = Math.round(48 * detail), RINGS = Math.round(40 * detail);
+  const SEG = Math.max(8, Math.round(48 * detail)), RINGS = Math.max(6, Math.round(40 * detail));
+  const sd = (n, min = 3) => Math.max(min, Math.round(n * Math.min(1, detail * 1.15))); // LOD for small parts
   const normalMap = makeChitinNormalMap();
 
   const mkChitin = (color, extra = {}) => new THREE.MeshPhysicalMaterial({
@@ -228,9 +229,9 @@ export function createAnt(o = {}) {
 
   // Petiole: stalk + upright scale (node)
   const pet = new THREE.Group(); pet.position.set(0, bodyY, -0.035); body.add(pet); parts.petiole = pet;
-  const stalk = new THREE.Mesh(latheZ(-0.05, 0.03, (t) => 0.018 + 0.006 * Math.sin(Math.PI * t), { seg: 16, rings: 8 }), mats.body);
+  const stalk = new THREE.Mesh(latheZ(-0.05, 0.03, (t) => 0.018 + 0.006 * Math.sin(Math.PI * t), { seg: sd(16), rings: sd(8, 2) }), mats.body);
   pet.add(stalk);
-  const nodeG = new THREE.SphereGeometry(0.03 * Math.sqrt(T), 24, 16); nodeG.scale(1.1, 1.7, 0.55);
+  const nodeG = new THREE.SphereGeometry(0.03 * Math.sqrt(T), sd(24, 6), sd(16, 4)); nodeG.scale(1.1, 1.7, 0.55);
   const node = new THREE.Mesh(nodeG, mats.body); node.position.set(0, 0.025, -0.012); pet.add(node);
 
   // Gaster: 4 visible tergites (subtle constrictions), raised & tilted
@@ -263,24 +264,24 @@ export function createAnt(o = {}) {
   const head = new THREE.Group(); head.position.set(0, bodyY + 0.02, mzF + (T - 1) * 0.05 + headR * 0.95); head.rotation.x = 0.35; body.add(head); parts.head = head;
   head.add(new THREE.Mesh(headG, mats.head));
   // clypeus
-  const clyG = new THREE.SphereGeometry(headR * 0.45, 24, 12); clyG.scale(1.2, 0.5, 0.6);
+  const clyG = new THREE.SphereGeometry(headR * 0.45, sd(24, 6), sd(12, 3)); clyG.scale(1.2, 0.5, 0.6);
   const cly = new THREE.Mesh(clyG, mats.head); cly.position.set(0, -headR * 0.15, headR * 0.92); head.add(cly);
 
   // Compound eyes
   const eyeR = headR * 0.28 * caste.eye;
-  const eyeG = new THREE.SphereGeometry(eyeR, 24, 16); eyeG.scale(0.75, 1, 1.15);
+  const eyeG = new THREE.SphereGeometry(eyeR, sd(24, 6), sd(16, 4)); eyeG.scale(0.75, 1, 1.15);
   for (const s of [-1, 1]) {
     const e = new THREE.Mesh(eyeG, mats.eye);
     e.position.set(s * headR * 0.88, headR * 0.12, headR * 0.15); head.add(e);
   }
   if (caste.ocelli) for (const [x, z] of [[0, 0.35], [-0.18, 0.15], [0.18, 0.15]]) {
-    const oc = new THREE.Mesh(new THREE.SphereGeometry(headR * 0.06, 10, 8), mats.eye);
+    const oc = new THREE.Mesh(new THREE.SphereGeometry(headR * 0.06, sd(10, 4), sd(8, 3)), mats.eye);
     oc.position.set(x * headR, headR * 0.7, z * headR); head.add(oc);
   }
 
   // Mandibles
   const mLen = 0.11 * caste.mand * Math.sqrt(H), mW = 0.022 * caste.mand;
-  const mGeo = mandibleGeometry(mLen, mW, 1.3);
+  const mGeo = mandibleGeometry(mLen, mW, 1.3, sd(10, 4), sd(12, 4));
   for (const s of [-1, 1]) {
     const mp = new THREE.Group(); mp.position.set(s * headR * 0.42, -headR * 0.28, headR * 0.95); head.add(mp);
     const m = new THREE.Mesh(mGeo, mats.mandible);
@@ -293,13 +294,13 @@ export function createAnt(o = {}) {
   for (const s of [-1, 1]) {
     const sock = new THREE.Group(); sock.position.set(s * headR * 0.32, headR * 0.15, headR * 0.82); head.add(sock);
     const scapeJ = new THREE.Group(); sock.add(scapeJ);
-    const scape = new THREE.Mesh(taperedSegment(scapeLen, 0.009, 0.012, 8), mats.leg); scapeJ.add(scape);
+    const scape = new THREE.Mesh(taperedSegment(scapeLen, 0.009, 0.012, sd(8, 4), sd(4, 1)), mats.leg); scapeJ.add(scape);
     const elbow = new THREE.Group(); elbow.position.y = scapeLen; scapeJ.add(elbow);
     let parent = elbow; const beads = [];
     for (let i = 0; i < 11; i++) {
       const club = i > 7 ? 1.35 + (i - 8) * 0.12 : 1;
       const len = 0.021 * (i === 0 ? 1.6 : 1) * (o.caste === 'male' ? 1.4 : 1);
-      const bg = new THREE.SphereGeometry(0.0075 * club, 10, 8); bg.scale(1, len / 0.015, 1); bg.translate(0, len / 2, 0);
+      const bg = new THREE.SphereGeometry(0.0075 * club, sd(10, 4), sd(8, 3)); bg.scale(1, len / 0.015, 1); bg.translate(0, len / 2, 0);
       const bead = new THREE.Mesh(bg, mats.leg);
       const j = new THREE.Group(); j.add(bead); parent.add(j);
       if (parent !== elbow) j.position.y = beads[beads.length - 1].len;
@@ -324,17 +325,17 @@ export function createAnt(o = {}) {
     const coxaTip = hip.clone().add(new THREE.Vector3(side * lc * 0.6, -lc * 0.7, 0));
     const rFem = 0.011 * Math.sqrt(sc), rTib = 0.008 * Math.sqrt(sc);
     const mk = (g) => { const m = new THREE.Mesh(g, mats.leg); body.add(m); return m; };
-    const coxa = mk(taperedSegment(lc * 1.05, 0.018, 0.014, 10));
-    const femur = mk(taperedSegment(lf, rFem * 1.1, rFem * 0.8, 10));
-    const tibia = mk(taperedSegment(lt, rTib * 1.1, rTib * 0.75, 10));
+    const coxa = mk(taperedSegment(lc * 1.05, 0.018, 0.014, sd(10, 4), sd(4, 1)));
+    const femur = mk(taperedSegment(lf, rFem * 1.1, rFem * 0.8, sd(10, 4), sd(4, 2)));
+    const tibia = mk(taperedSegment(lt, rTib * 1.1, rTib * 0.75, sd(10, 4), sd(4, 1)));
     const tarsus = new THREE.Group(); body.add(tarsus);
     // 5 tarsomeres + claws
     let ty = 0; const tlens = [0.38, 0.18, 0.15, 0.13, 0.16].map((f) => f * lta);
     tlens.forEach((tl, k) => {
-      const m = new THREE.Mesh(taperedSegment(tl, 0.0055 * (1 - k * 0.08), 0.0045 * (1 - k * 0.08), 6), mats.leg); m.position.y = ty; tarsus.add(m); ty += tl;
+      const m = new THREE.Mesh(taperedSegment(tl, 0.0055 * (1 - k * 0.08), 0.0045 * (1 - k * 0.08), sd(6, 3), 1), mats.leg); m.position.y = ty; tarsus.add(m); ty += tl;
     });
-    const knee = new THREE.Mesh(new THREE.SphereGeometry(rFem * 0.95, 10, 8), mats.leg); body.add(knee);
-    const ankle = new THREE.Mesh(new THREE.SphereGeometry(rTib * 0.8, 8, 6), mats.leg); body.add(ankle);
+    const knee = new THREE.Mesh(new THREE.SphereGeometry(rFem * 0.95, sd(10, 4), sd(8, 3)), mats.leg); body.add(knee);
+    const ankle = new THREE.Mesh(new THREE.SphereGeometry(rTib * 0.8, sd(8, 4), sd(6, 3)), mats.leg); body.add(ankle);
     const id = (side < 0 ? 'L' : 'R') + idx;
     const rest = new THREE.Vector3(side * d.foot[0] * sc, 0.0, d.foot[1] * sc + d.z * 0.3);
     const tarsDir = new THREE.Vector3(side * 0.8, -0.3, [0.45, 0.05, -0.55][idx]).normalize();
@@ -346,7 +347,7 @@ export function createAnt(o = {}) {
 
   // Wings (alates)
   if (caste.wings) {
-    mats.wing = new THREE.MeshPhysicalMaterial({ map: wingTexture(), transparent: true, side: THREE.DoubleSide, roughness: 0.2, iridescence: 1, iridescenceIOR: 1.35, iridescenceThicknessRange: [200, 600], depthWrite: false, alphaTest: 0.02 });
+    mats.wing = new THREE.MeshPhysicalMaterial({ map: wingTexture(), transparent: true, side: THREE.DoubleSide, roughness: 0.2, iridescence: 1, iridescenceIOR: 1.35, iridescenceThicknessMinimum: 200, iridescenceThicknessMaximum: 600, depthWrite: false, alphaTest: 0.02 });
     const wl = 0.95 * caste.thorax * 0.8;
     for (const s of [-1, 1]) for (const [k, z, len] of [[0, 0.2, wl], [1, 0.11, wl * 0.72]]) {
       const geo = new THREE.PlaneGeometry(len, len * 0.42); geo.translate(len / 2, 0, 0);
@@ -378,9 +379,9 @@ export function createAnt(o = {}) {
       const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
       const ls = new THREE.LineSegments(g, mats.hair); mesh.add(ls); hairMeshes.push(ls);
     };
-    addHairs(gaster, Math.round(260 * detail), 0.028);
-    addHairs(meso, Math.round(90 * detail), 0.02);
-    addHairs(head.children[0], Math.round(70 * detail), 0.018, -0.2);
+    addHairs(gaster, Math.round(200 * detail), 0.017);
+    addHairs(meso, Math.round(70 * detail), 0.013);
+    addHairs(head.children[0], Math.round(50 * detail), 0.012, -0.2);
   }
 
   root.scale.setScalar(caste.scale);
@@ -505,7 +506,7 @@ export function createAntSwarmMesh(count, { palette = 'formica', caste = 'worker
     geos.push(g);
   };
   // Build from a low-detail hero ant at rest (reuse its exact shapes)
-  const ref = createAnt({ caste, palette, hairs: false, detail: 0.35 });
+  const ref = createAnt({ caste, palette, hairs: false, detail: 0.18 });
   ref.group.scale.setScalar(1); ref.group.updateMatrixWorld(true);
   const legMeshes = new Map();
   ref.parts.legs.forEach((leg, li) => { [leg.coxa, leg.femur, leg.tibia, leg.knee, leg.ankle].forEach((m) => legMeshes.set(m, { li, hip: leg.hip })); leg.tarsus.children.forEach((m) => legMeshes.set(m, { li, hip: leg.hip })); });
@@ -527,12 +528,12 @@ export function createAntSwarmMesh(count, { palette = 'formica', caste = 'worker
   for (let i = 0; i < count; i++) { gait[i * 2] = Math.random(); gait[i * 2 + 1] = 0; }
   const gaitAttr = new THREE.InstancedBufferAttribute(gait, 2); gaitAttr.setUsage(THREE.DynamicDrawUsage);
   geo.setAttribute('aGait', gaitAttr);
-  const phaseArr = new Float32Array(count); const phaseAttr = new THREE.InstancedBufferAttribute(phaseArr, 1); phaseAttr.setUsage(THREE.DynamicDrawUsage);
+  const phaseArr = new Float32Array(count); for (let i = 0; i < count; i++) phaseArr[i] = Math.random(); const phaseAttr = new THREE.InstancedBufferAttribute(phaseArr, 1); phaseAttr.setUsage(THREE.DynamicDrawUsage);
   geo.setAttribute('aPhase', phaseAttr);
 
-  const mat = material || new THREE.MeshPhysicalMaterial({ vertexColors: true, roughness: 0.4, clearcoat: 1, clearcoatRoughness: 0.2, sheen: 0.3, sheenColor: new THREE.Color(0xffd7a8) });
+  const mat = material || new THREE.MeshPhysicalMaterial({ vertexColors: true, roughness: 0.42, clearcoat: 1, clearcoatRoughness: 0.12, envMapIntensity: 0.7 });
   const uniforms = { uTime: { value: 0 } };
-  mat.onBeforeCompile = (sh) => {
+  const inject = (sh, isDepth) => {
     sh.uniforms.uTime = uniforms.uTime;
     sh.vertexShader = sh.vertexShader
       .replace('#include <common>', `#include <common>
@@ -560,15 +561,21 @@ export function createAntSwarmMesh(count, { palette = 'formica', caste = 'worker
           }
           float bob = sin(aPhase * 12.566) * 0.004 * moving; return p + vec3(0.0, bob, 0.0);
         }`)
+    if (isDepth) sh.vertexShader = sh.vertexShader.replace('#include <begin_vertex>', 'vec3 _antN = vec3(0.0, 1.0, 0.0); vec3 transformed = antAnimate(position, _antN);');
+    else sh.vertexShader = sh.vertexShader
       .replace('#include <beginnormal_vertex>', '#include <beginnormal_vertex>\n vec3 _antN = objectNormal; vec3 _antP = antAnimate(position, _antN); objectNormal = _antN;')
       .replace('#include <begin_vertex>', 'vec3 transformed = _antP;');
   };
+  mat.onBeforeCompile = (sh) => inject(sh, false);
   mat.customProgramCacheKey = () => 'antSwarm';
+  const depthMat = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking });
+  depthMat.onBeforeCompile = (sh) => inject(sh, true); depthMat.customProgramCacheKey = () => 'antSwarmDepth';
 
   const mesh = new THREE.InstancedMesh(geo, mat, count);
   mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
   mesh.frustumCulled = false;
   mesh.castShadow = true; mesh.receiveShadow = true;
+  mesh.customDepthMaterial = depthMat;
   const stride = 0.17;
   return {
     mesh,
@@ -577,10 +584,9 @@ export function createAntSwarmMesh(count, { palette = 'formica', caste = 'worker
     _spd: new Float32Array(count),
     update(dt) {
       uniforms.uTime.value += dt;
-      for (let i = 0; i < count; i++) { phaseArr[i] = (phaseArr[i] + dt * Math.abs(this._spd[i]) / stride + (i === 0 ? 0 : 0)) % 1; }
-      for (let i = 0; i < count; i++) if (phaseArr[i] === 0) phaseArr[i] = gait[i * 2];
+      for (let i = 0; i < count; i++) phaseArr[i] = (phaseArr[i] + dt * Math.abs(this._spd[i]) / stride) % 1;
       phaseAttr.needsUpdate = true;
     },
-    dispose() { geo.dispose(); mat.dispose(); },
+    dispose() { geo.dispose(); mat.dispose(); depthMat.dispose(); },
   };
 }

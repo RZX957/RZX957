@@ -1,0 +1,15 @@
+<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<style>html,body{margin:0;height:100%;background:#0b0806;overflow:hidden}#s{position:fixed;inset:0;height:100vh}</style></head>
+<body><div id="s" class="stage"></div><script type="module">
+import '/src/style.css';
+import mount from '/src/sections/forage.js';
+const p = new URLSearchParams(location.search);
+const inst = await mount(document.getElementById('s'), { quality: p.get('q') || 'high' });
+document.getElementById('s').classList.add('is-ready');
+const ff = parseInt(p.get('ff') || '0'); if (ff) window.__forage.step(ff);
+if (p.get('scent')) window.__forage.setScent(1);
+if (p.get('zoom')) { window.__forage.cam.tDist = window.__forage.cam.dist = +p.get('zoom'); }
+if (p.get('walls')) { for (let t = 0; t <= 1; t += 0.02) window.__forage.addStone(0.8 + Math.sin(t*3)*0.4, -2.5 + t * 4.5); }
+if (p.get('still')) { window.__forage.render(); } else inst.start();
+window.__ready = true;
+</script></body></html>

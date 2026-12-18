@@ -1,0 +1,38 @@
+/* Foraging chapter overlay */
+.scene-forage canvas { cursor: crosshair; }
+.scene-forage[data-tool="wall"] canvas { cursor: cell; }
+.scene-forage[data-tool="erase"] canvas { cursor: not-allowed; }
+.forage-ui { position: absolute; inset: 0; z-index: 10; pointer-events: none; }
+.forage-ui > * { pointer-events: auto; }
+.forage-panel { top: clamp(72px, 9vh, 96px); left: clamp(14px, 2.4vw, 32px); width: 306px; }
+.forage-panel .chips { flex-wrap: nowrap; }
+.forage-panel .chip { padding: 8px 11px; white-space: nowrap; }
+.forage-group { display: grid; grid-template-columns: 40px 1fr; align-items: center; gap: 10px; margin-bottom: 10px; }
+.forage-lbl { font: 500 10px/1 var(--mono); letter-spacing: .18em; text-transform: uppercase; color: var(--ink-3); }
+.forage-panel .ctrl { grid-template-columns: 78px 1fr 38px; }
+.forage-btns { display: flex; gap: 8px; margin-top: 14px; }
+.forage-btns .btn { flex: 1; justify-content: center; }
+.forage-live { display: inline-flex; align-items: center; gap: 6px; color: var(--ink-3); }
+.forage-live i { width: 6px; height: 6px; border-radius: 50%; background: #7ddc6a; box-shadow: 0 0 0 0 rgba(125,220,106,.6); animation: forageLive 1.6s infinite; }
+@keyframes forageLive { 70% { box-shadow: 0 0 0 7px rgba(125,220,106,0); } 100% { box-shadow: 0 0 0 0 rgba(125,220,106,0); } }
+.forage-stats { left: clamp(14px, 2.4vw, 32px); bottom: clamp(14px, 3vh, 28px); display: flex; gap: 26px; padding: 14px 20px; }
+.forage-stats div { display: flex; flex-direction: column; gap: 6px; min-width: 70px; }
+.forage-stats b { font: 300 30px/1 var(--display); letter-spacing: -0.03em; color: var(--ink); font-variant-numeric: tabular-nums; }
+.forage-stats span { font: 500 9.5px/1 var(--mono); letter-spacing: .16em; text-transform: uppercase; color: var(--ink-3); }
+.forage-meter { display: block; height: 3px; border-radius: 3px; background: rgba(255,240,220,.12); overflow: hidden; }
+.forage-meter i { display: block; height: 100%; width: 0; background: linear-gradient(90deg, var(--rust), var(--amber-2)); transition: width .4s var(--ease); }
+.forage-legend { position: absolute; right: clamp(14px, 2.4vw, 32px); top: clamp(72px, 9vh, 96px); display: flex; gap: 14px; padding: 10px 14px; border-radius: 999px; background: rgba(10,8,6,.55); border: 1px solid var(--glass-brd); backdrop-filter: blur(10px); font: 500 10px/1 var(--mono); letter-spacing: .14em; text-transform: uppercase; color: var(--ink-2); opacity: 0; transform: translateY(-6px); transition: all .5s var(--ease); pointer-events: none; }
+.forage-legend span { display: inline-flex; align-items: center; gap: 7px; }
+.forage-legend i { width: 8px; height: 8px; border-radius: 50%; background: var(--c); box-shadow: 0 0 10px var(--c); }
+.forage-ui.scent-on .forage-legend { opacity: 1; transform: none; }
+.forage-tip { position: absolute; right: clamp(14px, 2.4vw, 32px); bottom: clamp(14px, 3vh, 28px); margin: 0; padding: 10px 14px; border-radius: 12px; background: rgba(10,8,6,.5); backdrop-filter: blur(8px); }
+.forage-rainfx { position: absolute; inset: 0; pointer-events: none; opacity: 0; background: radial-gradient(120% 90% at 50% 40%, rgba(120,150,200,.0), rgba(40,60,100,.45)); }
+.forage-rainfx.go { animation: forageRain 2.8s ease-out; }
+@keyframes forageRain { 0% { opacity: 0; } 12% { opacity: 1; } 18% { opacity: .55; background-color: rgba(220,235,255,.12); } 22% { background-color: transparent; } 100% { opacity: 0; } }
+@media (max-width: 760px) {
+  .forage-panel { top: auto; bottom: 84px; left: 10px; right: 10px; width: auto; padding: 12px; }
+  .forage-panel .ctrl:nth-of-type(n+3) { display: none; }
+  .forage-stats { bottom: 10px; left: 10px; right: 10px; gap: 14px; padding: 10px 14px; justify-content: space-between; }
+  .forage-stats b { font-size: 22px; }
+  .forage-tip, .forage-legend { display: none; }
+}

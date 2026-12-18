@@ -1,0 +1,23 @@
+/* 03 · Emergence overlay */
+.vx-hud { left: 24px; bottom: 24px; width: 384px; padding: 14px 16px 16px; }
+.vx-hud .chip { padding: 6px 9px; font-size: 11px; }
+.vx-hud .chips { gap: 5px; flex-wrap: nowrap; }
+.vx-hud .hud-title { margin-bottom: 10px; }
+.vx-live { color: #e2603a; animation: vx-blink 1.6s ease-in-out infinite; letter-spacing: 0; }
+@keyframes vx-blink { 50% { opacity: .3; } }
+.vx-row { display: grid; grid-template-columns: 50px 1fr; align-items: center; gap: 8px; margin: 7px 0; }
+.vx-lab { font: 500 9.5px/1 var(--mono); letter-spacing: .16em; text-transform: uppercase; color: var(--ink-3); }
+.vx-hud .ctrl { grid-template-columns: 80px 1fr 38px; }
+.vx-btns { display: flex; gap: 8px; margin-top: 12px; }
+.vx-btns .btn { padding: 9px 15px; font-size: 12px; }
+.vx-readout { position: absolute; top: 20px; right: 28px; z-index: 10; display: flex; gap: 20px; font: 500 10.5px/1 var(--mono); letter-spacing: .18em; text-transform: uppercase; color: var(--ink-3); pointer-events: none; }
+.vx-readout b { color: var(--amber-2); font-weight: 500; letter-spacing: .04em; }
+.vx-tip { position: absolute; right: 28px; bottom: 24px; z-index: 10; margin: 0; pointer-events: none; text-shadow: 0 1px 10px #000; }
+.vx-lens-label { position: absolute; left: 0; top: 0; z-index: 9; pointer-events: none; font: 500 10px/1 var(--mono); letter-spacing: .24em; text-transform: uppercase; color: var(--amber-2); text-shadow: 0 1px 8px #000; white-space: nowrap; transition: opacity .3s; will-change: transform; }
+.vx-canvas { cursor: crosshair; }
+@media (max-width: 760px) {
+  .vx-hud { left: 10px; right: 10px; width: auto; bottom: 10px; padding: 10px 12px; }
+  .vx-hud .ctrl:nth-of-type(3), .vx-btns .btn--ghost { display: none; }
+  .vx-tip { display: none; }
+  .vx-readout { right: 12px; top: 12px; gap: 10px; font-size: 9px; }
+}

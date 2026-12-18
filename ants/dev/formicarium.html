@@ -1,0 +1,16 @@
+<!doctype html><html><head><meta charset="utf-8"><style>html,body{margin:0;height:100%;background:#000;overflow:hidden}#s{height:100vh}</style></head>
+<body><div id="s" class="stage stage--full" data-scene="formicarium"></div><script type="module">
+import '/src/style.css';
+import mount from '/src/sections/formicarium.js';
+const p = new URLSearchParams(location.search);
+const inst = await mount(document.getElementById('s'), { quality: p.get('q') || 'high', isMobile: false, dpr: p.has('dpr') ? +p.get('dpr') : undefined });
+document.getElementById('s').classList.add('is-ready');
+inst.start();
+const F = window.__formicarium;
+if (p.has('skip')) F.skipIntro();
+if (p.has('px')) F.setPointer(+p.get('px'), +p.get('py'));
+for (const kv of (p.get('set')||'').split(',').filter(Boolean)) { const [k,v] = kv.split(':'); F.lens.set(k, +v); }
+if (p.has('zoom')) F.state.zoom = +p.get('zoom');
+if (p.has('nosoil')) F.soil.visible = false;
+if (p.has('light')) document.querySelector(`[data-l="${p.get('light')}"]`).click();
+</script></body></html>

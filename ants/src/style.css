@@ -168,3 +168,8 @@ body.scrolled .topbar { background: linear-gradient(to bottom, rgba(11,8,6,.85),
 .label-3d { position: absolute; z-index: 9; pointer-events: none; font: 500 11px/1 var(--mono); letter-spacing: .14em; text-transform: uppercase; color: var(--ink); white-space: nowrap; }
 
 @media (prefers-reduced-motion: reduce) { .grain, .scroll-cue span::after { animation: none; } .reveal { transition: none; opacity: 1; transform: none; } }
+
+/* hero legibility scrim (under the copy, above the canvas) */
+.chapter--hero::after { content: ""; position: absolute; inset: 0; z-index: 4; pointer-events: none;
+  background: radial-gradient(70% 60% at 12% 88%, rgba(8,6,4,.78), rgba(8,6,4,0) 70%), linear-gradient(to top, rgba(8,6,4,.55), rgba(8,6,4,0) 35%); }
+.chapter--hero .stage::after { z-index: 1; }
