@@ -205,7 +205,7 @@ export function createAnt(o = {}) {
     gaster: mkChitin(0xffffff, { map: gasterBandTexture(pal.gaster, pal.band), roughness: 0.3, clearcoatRoughness: 0.1 }),
     eye: new THREE.MeshPhysicalMaterial({ color: 0x050403, roughness: 0.15, clearcoat: 1, clearcoatRoughness: 0.02, iridescence: 0.6, iridescenceIOR: 1.6, sheen: 1, sheenColor: new THREE.Color(0x4a3a2a) }),
     mandible: mkChitin(new THREE.Color(pal.leg).multiplyScalar(0.7), { roughness: 0.3 }),
-    hair: new THREE.LineBasicMaterial({ color: 0xd8b48a, transparent: true, opacity: 0.55 }),
+    hair: new THREE.LineBasicMaterial({ color: 0xb89068, transparent: true, opacity: 0.35 }),
     wing: null,
   };
   if (o.palette === 'honeypot') { mats.gaster.transmission = 0.35; mats.gaster.thickness = 0.4; }
@@ -347,21 +347,25 @@ export function createAnt(o = {}) {
 
   // Wings (alates)
   if (caste.wings) {
-    mats.wing = new THREE.MeshPhysicalMaterial({ map: wingTexture(), transparent: true, side: THREE.DoubleSide, roughness: 0.2, iridescence: 1, iridescenceIOR: 1.35, iridescenceThicknessMinimum: 200, iridescenceThicknessMaximum: 600, depthWrite: false, alphaTest: 0.02 });
-    const wl = 0.95 * caste.thorax * 0.8;
-    for (const s of [-1, 1]) for (const [k, z, len] of [[0, 0.2, wl], [1, 0.11, wl * 0.72]]) {
-      const geo = new THREE.PlaneGeometry(len, len * 0.42); geo.translate(len / 2, 0, 0);
-      const w = new THREE.Mesh(geo, mats.wing); w.renderOrder = 2;
-      const wp = new THREE.Group(); wp.position.set(s * 0.04 * T, bodyY + 0.07 * T, z * T); body.add(wp);
-      w.rotation.x = -Math.PI / 2; w.scale.x = s; wp.add(w);
-      wp.rotation.y = s * (Math.PI / 2 + 0.25 + k * 0.08); wp.rotation.z = s * 0.06;
-      // fold back along body
-      wp.rotation.y = s > 0 ? Math.PI + 0.18 + k * 0.06 + Math.PI / 2 * 0 : -0.18 - k * 0.06;
-      wp.userData = { side: s, k };
-      parts.wings.push(wp);
+    // Back-folded alate wings lying flat over the gaster (costa outward), with slight camber.
+    mats.wing = new THREE.MeshPhysicalMaterial({ map: wingTexture(), transparent: true, side: THREE.DoubleSide, roughness: 0.15, iridescence: 1, iridescenceIOR: 1.33, iridescenceThicknessMinimum: 250, iridescenceThicknessMaximum: 650, depthWrite: false, alphaTest: 0.01, clearcoat: 0.6, envMapIntensity: 1.4 });
+    meso.geometry.computeBoundingBox();
+    const bb = meso.geometry.boundingBox, topY = meso.position.y + bb.max.y * 0.92;
+    const defs = [
+      { k: 0, z: bb.max.z * 0.72, len: 0.68 * T, w: 0.2 * T, splay: 0.1, lift: 0.035, y: 0.006 },  // forewing
+      { k: 1, z: bb.max.z * 0.5, len: 0.5 * T, w: 0.15 * T, splay: 0.16, lift: 0.02, y: -0.004 },  // hindwing
+    ];
+    for (const s of [-1, 1]) for (const d of defs) {
+      const geo = new THREE.PlaneGeometry(d.len, d.w, 8, 2); geo.translate(d.len / 2, 0, 0);
+      const p = geo.attributes.position; for (let i = 0; i < p.count; i++) p.setZ(i, Math.sin(Math.PI * p.getX(i) / d.len) * 0.012 * T);
+      geo.computeVertexNormals();
+      const w = new THREE.Mesh(geo, mats.wing); w.renderOrder = 3;
+      w.rotation.x = -Math.PI / 2; w.scale.y = -s;
+      const yaw = new THREE.Group(); yaw.rotation.y = Math.PI / 2 - s * d.splay; yaw.add(w);
+      const wp = new THREE.Group(); wp.rotation.x = d.lift; wp.add(yaw);
+      wp.position.set(s * 0.03 * T, topY + d.y, d.z); wp.userData = { side: s, k: d.k };
+      body.add(wp); parts.wings.push(wp);
     }
-    // wings point backwards: rotate so their length runs along −Z
-    parts.wings.forEach((wp) => { wp.rotation.set(0, wp.userData.side > 0 ? -Math.PI / 2 - 0.12 - wp.userData.k * 0.1 : -Math.PI / 2 + 0.12 + wp.userData.k * 0.1, 0); if (wp.userData.side < 0) wp.children[0].scale.x = 1; wp.children[0].rotation.x = -Math.PI / 2 + wp.userData.side * 0.05; });
   }
 
   // Setae: short hairs sampled over body parts
@@ -451,7 +455,7 @@ export function createAnt(o = {}) {
   update(0, 0);
 
   return {
-    group: root, update, parts, materials: mats, length: (0.36 * G + 0.3 * T + 2 * headR + mLen) * caste.scale,
+    group: root, update, parts, materials: mats, palette: pal, length: (0.36 * G + 0.3 * T + 2 * headR + mLen) * caste.scale,
     dispose() { root.traverse((c) => { c.geometry?.dispose?.(); }); Object.values(mats).forEach((m) => m?.dispose?.()); },
   };
 }
@@ -462,6 +466,7 @@ export function createAnt(o = {}) {
 export function bakeAntGeometry(ant) {
   const root = ant.group; root.updateMatrixWorld(true);
   const inv = new THREE.Matrix4().copy(root.matrixWorld).invert();
+  const pal = ant.palette || PALETTES.formica, gA = new THREE.Color(pal.gaster), gB = new THREE.Color(pal.band);
   const geos = [];
   root.traverse((m) => {
     if (!m.isMesh || m.material?.transparent) return;
@@ -474,7 +479,7 @@ export function bakeAntGeometry(ant) {
     const isG = !!m.material.map; const uv = g.attributes.uv;
     for (let i = 0; i < g.attributes.position.count; i++) {
       let cc = c;
-      if (isG) { const v = uv.getY(i); const seg = (v * 4.2) % 1; const e = THREE.MathUtils.smoothstep(seg, 0.78, 0.97); cc = new THREE.Color(0x24110a).lerp(new THREE.Color(0xa8652e), e * 0.5); }
+      if (isG) { const v = uv.getY(i); const seg = (v * 4.2) % 1; const e = THREE.MathUtils.smoothstep(seg, 0.78, 0.97); cc = gA.clone().lerp(gB, e * 0.5); }
       col[i * 3] = cc.r; col[i * 3 + 1] = cc.g; col[i * 3 + 2] = cc.b;
     }
     g.setAttribute('color', new THREE.BufferAttribute(col, 3));

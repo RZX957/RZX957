@@ -285,7 +285,8 @@ export default async function mount(stage, ctx) {
 
   // renderer
   const renderer = new THREE.WebGLRenderer({ antialias: false, powerPreference: 'high-performance', alpha: false });
-  const dpr = ctx.dpr ?? Math.min(devicePixelRatio, low ? 1.25 : 1.75);
+  const maxDpr = ctx.dpr ?? Math.min(devicePixelRatio, low ? 1.25 : 1.75);
+  let dpr = maxDpr; const perf = { acc: 0, n: 0, cool: 2 };
   renderer.setPixelRatio(dpr);
   renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.05;
   renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFShadowMap;
@@ -567,7 +568,7 @@ export default async function mount(stage, ctx) {
   });
   const lightPresets = {
     lamp: { key: [0xffd2a0, 2.6], hemi: [0xffe6c8, 0x1a0f08, 0.55], rim: [0x9fb4ff, 0.35], glow: [0xff9a4a, 2.5], env: 0.35, exp: 1.05, sat: 1.08, warm: 0.06 },
-    red: { key: [0xff2a10, 3.2], hemi: [0xff3018, 0x100202, 0.45], rim: [0xff4020, 0.2], glow: [0xff2000, 3.0], env: 0.12, exp: 1.15, sat: 1.25, warm: 0.0 },
+    red: { key: [0xff3a1c, 2.0], hemi: [0xb02010, 0x080101, 0.3], rim: [0xff5030, 0.25], glow: [0xff3010, 2.2], env: 0.08, exp: 0.9, sat: 1.0, warm: 0.0 },
     moon: { key: [0x9fb8ff, 1.3], hemi: [0x6080c0, 0x05060a, 0.35], rim: [0x80a0ff, 0.6], glow: [0xffb070, 1.2], env: 0.22, exp: 1.0, sat: 0.8, warm: 0.0 },
   };
   let lightTarget = lightPresets.lamp;
@@ -632,6 +633,15 @@ export default async function mount(stage, ctx) {
   function frame(now) {
     const dt = Math.min(0.05, (now - last) / 1000); last = now; elapsed += dt;
     if (window.__formicarium) window.__formicarium.frames = (window.__formicarium.frames || 0) + 1;
+    // adaptive resolution: hold ~50fps by trading pixels (never in screenshot/dev-fixed mode)
+    if (!ctx.dpr) {
+      perf.acc += dt * 1000; perf.n++; perf.cool -= dt;
+      if (perf.n >= 45 && perf.cool <= 0) {
+        const ms = perf.acc / perf.n; perf.acc = 0; perf.n = 0;
+        const next = ms > 22 ? Math.max(0.6, dpr * 0.8) : ms < 12 ? Math.min(maxDpr, dpr * 1.15) : dpr;
+        if (Math.abs(next - dpr) > 0.04) { dpr = next; renderer.setPixelRatio(dpr); resize(); perf.cool = 1.5; }
+      }
+    }
     // intro: pull from the porthole into the glass
     state.intro = Math.min(1, state.intro + dt / 3.2); const ie = 1 - Math.pow(1 - state.intro, 3);
     lens.set('uPorthole', 1 - ie);

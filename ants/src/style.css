@@ -66,7 +66,7 @@ body.scrolled .topbar { background: linear-gradient(to bottom, rgba(11,8,6,.85),
 .nav a.active { color: #1a0f08; background: var(--amber); }
 .nav a.active i { color: rgba(26,15,8,.6); }
 @media (max-width: 960px) { .nav a { padding: 8px 10px; } .nav a i { display: none; } }
-@media (max-width: 760px) { .nav { display: none; } }
+@media (max-width: 760px) { .nav { display: none; } .rail { display: none; } }
 
 .rail { position: fixed; right: 14px; top: 50%; height: 34vh; width: 2px; transform: translateY(-50%); background: var(--line); z-index: 40; border-radius: 2px; overflow: hidden; }
 .rail-fill { position: absolute; inset: 0; background: linear-gradient(var(--amber-2), var(--rust)); transform-origin: top; transform: scaleY(0); }
@@ -123,7 +123,7 @@ body.scrolled .topbar { background: linear-gradient(to bottom, rgba(11,8,6,.85),
 
 /* ── colony cards ────────────────────────────────────────────────────────── */
 .colony { padding-bottom: 0; background: linear-gradient(var(--bg), #0e0a07); }
-.cards { max-width: 1240px; margin: 0 auto; padding: 0 clamp(20px, 5vw, 64px); display: grid; grid-template-columns: repeat(3, 1fr); gap: 1px; background: var(--line); border: 1px solid var(--line); border-radius: var(--radius); overflow: hidden; }
+.cards { width: min(1112px, calc(100% - 2 * clamp(20px, 5vw, 64px))); margin: 0 auto; padding: 0; display: grid; grid-template-columns: repeat(3, 1fr); gap: 1px; background: var(--line); border: 1px solid var(--line); border-radius: var(--radius); overflow: hidden; }
 .card { background: var(--bg); padding: 34px 30px 38px; transition: background .5s var(--ease); }
 .card:hover { background: var(--bg-3); }
 .card-k { font: 500 10.5px/1 var(--mono); letter-spacing: .22em; text-transform: uppercase; color: var(--amber); }

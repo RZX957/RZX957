@@ -1,0 +1,14 @@
+<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<style>html,body{margin:0;height:100%;background:#0b0806;overflow:hidden}#s{height:100vh}</style></head>
+<body><div class="stage" id="s"></div><script type="module">
+import '/src/style.css';
+import mount from '/src/sections/lifecycle.js';
+const p = new URLSearchParams(location.search);
+const s = document.getElementById('s');
+const api = await mount(s, { quality: p.get('q') || 'high', isMobile: false, reducedMotion: false });
+s.classList.add('is-ready');
+window.api = api;
+if (p.get('cam')) { const c = p.get('cam').split(',').map(Number); api.debugCam = [c.slice(0,3), c.slice(3,6)]; }
+if (p.get('p')) { api.setStage(+p.get('p')); api.settle(+(p.get('settle') || 90)); }
+api.start();
+</script></body></html>

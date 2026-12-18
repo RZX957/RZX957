@@ -1,0 +1,17 @@
+<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<style>html,body{margin:0;height:100%;background:#0b0806;overflow:hidden}#s{height:100vh}</style></head>
+<body><div class="stage" id="s"></div><script type="module">
+import '/src/style.css';
+import mount from '/src/sections/anatomy.js';
+const p = new URLSearchParams(location.search);
+const s = document.getElementById('s');
+const api = await mount(s, { quality: p.get('q') || 'high', isMobile: false, reducedMotion: false });
+s.classList.add('is-ready');
+window.api = api; api.start();
+if (p.get('caste')) api.setCaste(p.get('caste'));
+if (p.get('sp')) api.setSpecies(p.get('sp'));
+if (p.get('xray')) api.toggle('xray');
+if (p.get('walk')) api.toggle('walk');
+if (p.get('az')) { const a = +p.get('az'); const c = api.camera, t = api.controls.target; const d = c.position.distanceTo(t); c.position.set(t.x + Math.sin(a)*d*0.85, t.y + d*0.45, t.z + Math.cos(a)*d*0.85); }
+setTimeout(() => { if (p.get('focus')) api.focus(p.get('focus')); if (p.get('settle')) api.settle(+p.get('settle')); }, 1500);
+</script></body></html>

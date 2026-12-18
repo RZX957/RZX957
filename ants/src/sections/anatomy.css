@@ -1,0 +1,68 @@
+/* 02 · Anatomy overlay */
+.anat-ui { position: absolute; inset: 0; z-index: 5; pointer-events: none; }
+.anat-ui > * { pointer-events: auto; }
+.anat-ui .anat-leaders, .anat-ui .anat-pins { pointer-events: none; }
+.anat-leaders { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+.anat-leaders line { stroke: rgba(245, 194, 122, 0.85); stroke-width: 1; }
+.anat-leaders circle { fill: #f5c27a; filter: drop-shadow(0 0 4px rgba(245, 194, 122, .9)); }
+.anat-pins { position: absolute; inset: 0; }
+.anat-pin {
+  position: absolute; left: 0; top: 0; display: flex; align-items: center; gap: 8px; padding: 6px 11px 6px 8px;
+  border-radius: 999px; border: 1px solid rgba(255, 236, 210, 0.14); background: rgba(14, 10, 7, 0.62);
+  backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px);
+  color: var(--ink); font: 500 11px/1 var(--mono); letter-spacing: .12em; text-transform: uppercase; white-space: nowrap;
+  cursor: pointer; will-change: transform, opacity; transition: background .25s, border-color .25s, color .25s;
+}
+.anat-pin.left { flex-direction: row-reverse; padding: 6px 8px 6px 11px; }
+.anat-pin .dot { width: 7px; height: 7px; border-radius: 50%; background: var(--c, var(--amber)); box-shadow: 0 0 0 3px rgba(232, 160, 74, .18), 0 0 10px var(--c, var(--amber)); }
+.anat-pin .lbl i { font-style: normal; color: var(--ink-3); margin-right: 7px; }
+.anat-pin .lbl b { font-weight: inherit; }
+.anat-pin.left .lbl i { margin-right: 7px; }
+.anat-pin:hover, .anat-pin.is-focus, .anat-pin:focus-visible { background: var(--amber); color: #1a0f08; border-color: var(--amber); outline: none; }
+.anat-pin:hover .lbl i, .anat-pin.is-focus .lbl i { color: rgba(26, 15, 8, .55); }
+.anat-pin.is-organ { border-color: color-mix(in srgb, var(--c, #9cc8ff) 40%, transparent); }
+.anat-ui.no-labels .anat-pin, .anat-ui.no-labels .anat-leaders { opacity: 0 !important; visibility: hidden; }
+
+.anat-caste { left: clamp(14px, 3vw, 40px); bottom: clamp(14px, 4vh, 40px); width: min(380px, calc(100% - 28px)); }
+.anat-caption { margin: 12px 0 16px; color: var(--ink-2); font-size: 13.5px; line-height: 1.55; min-height: 4.6em; }
+.anat-caption.in { animation: anat-in .6s var(--ease); }
+@keyframes anat-in { from { opacity: 0; transform: translateY(6px); } }
+.anat-caste-name { color: var(--ink); }
+.anat-sp-title { margin-top: 4px; }
+.anat-caste .chips .chip { padding: 8px 11px; font-size: 11.5px; }
+
+.anat-tools { right: clamp(22px, 3vw, 44px); top: clamp(76px, 10vh, 96px); display: flex; gap: 4px; padding: 6px; border-radius: 999px; }
+.anat-toggle { appearance: none; border: 0; background: transparent; color: var(--ink-2); font: 500 12px/1 var(--sans); padding: 8px 12px 8px 8px; border-radius: 999px; display: flex; align-items: center; gap: 8px; cursor: pointer; transition: background .25s, color .25s; }
+.anat-toggle:hover { background: rgba(255, 240, 220, .06); color: var(--ink); }
+.anat-toggle .sw { width: 26px; height: 15px; border-radius: 10px; background: rgba(255, 240, 220, .14); position: relative; transition: background .3s; }
+.anat-toggle .sw::after { content: ""; position: absolute; left: 2px; top: 2px; width: 11px; height: 11px; border-radius: 50%; background: var(--ink-2); transition: transform .3s var(--ease), background .3s; }
+.anat-toggle[aria-pressed="true"] { color: var(--ink); }
+.anat-toggle[aria-pressed="true"] .sw { background: var(--amber); }
+.anat-toggle[aria-pressed="true"] .sw::after { transform: translateX(11px); background: #1a0f08; }
+.anat-toggle[data-t="xray"][aria-pressed="true"] .sw { background: #9cc8ff; }
+
+.anat-card { left: 0; top: 0; width: 310px; transform: translate(var(--x, 40px), var(--y, 80px)); opacity: 0; pointer-events: none; transition: opacity .3s var(--ease); padding: 14px 16px; }
+.anat-card.show { opacity: 1; }
+.anat-card .b { margin: 0; color: var(--ink-2); line-height: 1.55; font-size: 13px; }
+.anat-card .hud-title { margin-bottom: 8px; }
+.anat-card .t { color: var(--ink); }
+.anat-card .k { color: var(--ink-3); }
+
+.anat-tip { position: absolute; right: clamp(14px, 3vw, 40px); bottom: clamp(14px, 4vh, 40px); margin: 0; }
+.anat-back { position: absolute; left: 50%; top: clamp(76px, 10vh, 96px); transform: translateX(-50%); backdrop-filter: blur(10px); }
+.anat-back[hidden] { display: none; }
+
+@media (max-width: 760px) {
+  .anat-caption { min-height: 0; font-size: 12.5px; }
+  .anat-tip { display: none; }
+  .anat-card { width: 260px; }
+  .anat-pin .lbl b { display: none; }
+  .anat-pin .lbl i { margin: 0 !important; color: inherit !important; }
+  .anat-pin { padding: 6px 8px; }
+  .anat-pin.is-focus .lbl b { display: inline; margin-left: 6px; }
+  .anat-caste { padding: 12px 14px; }
+  .anat-caption { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; margin: 8px 0 10px; }
+  .anat-caste .chips[data-group="species"] { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; margin: 0 -14px; padding: 0 14px; }
+  .anat-caste .chips[data-group="species"] .chip { flex: 0 0 auto; }
+  .anat-card { left: 50% !important; top: auto !important; bottom: 260px; transform: translateX(-50%) !important; width: calc(100% - 28px); }
+}
