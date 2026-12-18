@@ -1,0 +1,116 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <title>Formica — A Window Into the Lives of Ants</title>
+  <meta name="description" content="An interactive, real-time 3D journey into the lives of ants: a glass-fronted formicarium, anatomy, a voxel superorganism, the life cycle and pheromone foraging." />
+  <meta name="theme-color" content="#0b0806" />
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Cg fill='%23e8a04a'%3E%3Cellipse cx='32' cy='14' rx='7' ry='6'/%3E%3Cellipse cx='32' cy='28' rx='5' ry='7'/%3E%3Cellipse cx='32' cy='47' rx='9' ry='12'/%3E%3C/g%3E%3C/svg%3E" />
+</head>
+<body>
+  <div class="grain" aria-hidden="true"></div>
+
+  <header class="topbar">
+    <a class="brand" href="#formicarium" aria-label="Formica home">
+      <svg viewBox="0 0 32 32" aria-hidden="true"><g fill="currentColor"><ellipse cx="16" cy="7" rx="3.6" ry="3.1"/><ellipse cx="16" cy="14" rx="2.5" ry="3.4"/><ellipse cx="16" cy="24" rx="4.6" ry="6"/></g><g stroke="currentColor" stroke-width="1.1" fill="none" stroke-linecap="round"><path d="M14 13 8 10 5 13M14 15 7 16 4 20M14 17 8 21 6 27M18 13l6-3 3 3M18 15l7 1 3 4M18 17l6 4 2 6M14.5 4.5 12 1M17.5 4.5 20 1"/></g></svg>
+      <span>Formica</span>
+    </a>
+    <nav class="nav" aria-label="Chapters">
+      <a href="#formicarium"><i>01</i>Formicarium</a>
+      <a href="#anatomy"><i>02</i>Anatomy</a>
+      <a href="#emergence"><i>03</i>Emergence</a>
+      <a href="#lifecycle"><i>04</i>Life</a>
+      <a href="#forage"><i>05</i>Foraging</a>
+      <a href="#colony"><i>06</i>Colony</a>
+    </nav>
+  </header>
+  <div class="rail" aria-hidden="true"><div class="rail-fill"></div></div>
+
+  <main>
+    <!-- 01 ─ Formicarium (hero) -->
+    <section id="formicarium" class="chapter chapter--hero">
+      <div class="stage stage--full" data-scene="formicarium"></div>
+      <div class="hero-copy">
+        <p class="eyebrow">An interactive field study · 01</p>
+        <h1 class="display">Formica<span class="display-sub">A window into the hidden empire</span></h1>
+        <p class="lede">Press your eye to the glass. Behind it, a colony is digging, feeding, nursing and arguing, and it hasn't noticed you.</p>
+        <a class="scroll-cue" href="#numbers"><span></span>Scroll to descend</a>
+      </div>
+    </section>
+
+    <!-- numbers -->
+    <section id="numbers" class="numbers">
+      <div class="numbers-grid">
+        <div class="stat reveal"><b><span data-count="20">0</span><em>quadrillion</em></b><span>ants alive on Earth right now, about 2.5 million for every person</span></div>
+        <div class="stat reveal"><b><span data-count="12">0</span><em>megatons</em></b><span>of carbon in their bodies, more than all wild birds and mammals combined</span></div>
+        <div class="stat reveal"><b><span data-count="14000">0</span><em>+ species</em></b><span>described so far, on every continent except Antarctica</span></div>
+        <div class="stat reveal"><b><span data-count="100">0</span><em>million yrs</em></b><span>of ants preserved in amber. They walked alongside dinosaurs</span></div>
+      </div>
+    </section>
+
+    <!-- 02 ─ Anatomy -->
+    <section id="anatomy" class="chapter">
+      <header class="chapter-head reveal">
+        <p class="eyebrow"><i>02</i> Anatomy &amp; castes</p>
+        <h2>Built like a machine,<br /><em>shaped by its job</em></h2>
+        <p>Three body sections, six legs and two elbowed antennae, all wrapped in armour lighter than paper. The same genome builds a tiny worker, a big-headed soldier and a winged queen. Which one a larva becomes depends on how it is fed.</p>
+      </header>
+      <div class="stage stage--tall" data-scene="anatomy"></div>
+    </section>
+
+    <!-- 03 ─ Emergence (voxel / splat superorganism) -->
+    <section id="emergence" class="chapter chapter--dark">
+      <header class="chapter-head reveal">
+        <p class="eyebrow"><i>03</i> Emergence</p>
+        <h2>One mind,<br /><em>made of many</em></h2>
+        <p>No ant holds the plan. Bridges, rafts, ventilated cities and supply roads come out of millions of tiny local decisions. Here the ant itself is built that way, from thousands of particles that only follow their neighbours. Reach in and scatter them.</p>
+      </header>
+      <div class="stage stage--tall" data-scene="voxel"></div>
+    </section>
+
+    <!-- 04 ─ Life cycle -->
+    <section id="lifecycle" class="chapter">
+      <header class="chapter-head reveal">
+        <p class="eyebrow"><i>04</i> Metamorphosis</p>
+        <h2>Four lives<br /><em>in one body</em></h2>
+        <p>Egg, larva, pupa, adult. Ants go through complete metamorphosis: a soft, legless larva is fed by its sisters, dissolves inside a pupa and is rebuilt as an armoured adult. Scrub through the transformation.</p>
+      </header>
+      <div class="stage stage--tall" data-scene="lifecycle"></div>
+    </section>
+
+    <!-- 05 ─ Foraging -->
+    <section id="forage" class="chapter chapter--dark">
+      <header class="chapter-head reveal">
+        <p class="eyebrow"><i>05</i> Foraging</p>
+        <h2>Roads<br /><em>made of scent</em></h2>
+        <p>One scout finds food and lays a pheromone trail home. Others follow it and reinforce it, and the shortest route wins because it evaporates least. Drop food, draw walls and watch the colony solve the maze with no map.</p>
+      </header>
+      <div class="stage stage--tall" data-scene="forage"></div>
+    </section>
+
+    <!-- 06 ─ Colony -->
+    <section id="colony" class="chapter colony">
+      <header class="chapter-head reveal">
+        <p class="eyebrow"><i>06</i> The colony</p>
+        <h2>A superorganism<br /><em>with a 30-year heartbeat</em></h2>
+      </header>
+      <div class="cards">
+        <article class="card reveal"><span class="card-k">Lifespan</span><h3>28 years</h3><p>A black garden ant queen (<i>Lasius niger</i>) lived almost three decades in a lab. Her workers live for months. The colony lives as long as she does.</p></article>
+        <article class="card reveal"><span class="card-k">Agriculture</span><h3>50 million years of farming</h3><p>Leafcutter ants don't eat leaves. They chew them into compost to grow a fungus found nowhere else, and they weed and medicate the garden with antibiotic-producing bacteria.</p></article>
+        <article class="card reveal"><span class="card-k">Architecture</span><h3>Living bridges</h3><p>Army ants link their bodies into bridges, rafts and a living nest called a bivouac. Weaver ants chain together to pull leaves shut and stitch them with larval silk.</p></article>
+        <article class="card reveal"><span class="card-k">Scale</span><h3>6,000 km supercolony</h3><p>Argentine ants from nests along the Mediterranean coast treat each other as nestmates. It may be the largest cooperative unit of any animal.</p></article>
+        <article class="card reveal"><span class="card-k">Communication</span><h3>Twenty glands</h3><p>An ant can release alarm, trail, recruitment and recognition chemicals from glands all over its body. It also "hears" through vibrations in its legs.</p></article>
+        <article class="card reveal"><span class="card-k">Strength</span><h3>10–50× body weight</h3><p>Small bodies have a big ratio of muscle cross-section to mass. One Asian weaver ant has been photographed holding 100 times its own weight upside-down.</p></article>
+      </div>
+      <footer class="credits">
+        <p class="brand-big">Formica</p>
+        <p>Every pixel here is computed live in your browser with three.js and WebGL. There are no photographs or downloaded models, only geometry, shaders and simulation.</p>
+        <p class="mono">Fisheye · tilt-shift · chromatic aberration · voxel &amp; gaussian-splat rendering · pheromone agent simulation</p>
+      </footer>
+    </section>
+  </main>
+
+  <script type="module" src="/src/main.js"></script>
+</body>
+</html>

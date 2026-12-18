@@ -1,0 +1,22 @@
+<!doctype html><html><head><meta charset="utf-8"><style>html,body{margin:0;height:100%;background:#1a140f}</style></head>
+<body><script type="module">
+import * as THREE from 'three';
+import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
+import { createAnt } from '/src/lib/antModel.js';
+const p = new URLSearchParams(location.search);
+const r = new THREE.WebGLRenderer({ antialias: true }); r.setSize(innerWidth, innerHeight); r.setPixelRatio(1);
+r.toneMapping = THREE.ACESFilmicToneMapping; document.body.appendChild(r.domElement);
+const s = new THREE.Scene(); s.background = new THREE.Color(0x2a2018);
+s.environment = new THREE.PMREMGenerator(r).fromScene(new RoomEnvironment(), 0.04).texture;
+const c = new THREE.PerspectiveCamera(30, innerWidth/innerHeight, 0.01, 50);
+const view = p.get('view') || 'persp';
+if (view==='side') c.position.set(2.6,0.25,0.05); else if (view==='top') c.position.set(0,2.8,0.01); else if (view==='front') c.position.set(0.0,0.4,2.4); else c.position.set(1.6,1.0,1.8);
+c.lookAt(0,0.12,0);
+const d = new THREE.DirectionalLight(0xfff0dd, 2.5); d.position.set(2,4,1); s.add(d);
+const g = new THREE.Mesh(new THREE.PlaneGeometry(10,10), new THREE.MeshStandardMaterial({color:0x6b5640, roughness:1})); g.rotation.x=-Math.PI/2; s.add(g);
+const castes = (p.get('caste')||'worker').split(',');
+const ants = castes.map((cs,i)=>{ const a = createAnt({caste:cs, palette:p.get('pal')||'formica'}); a.group.position.x = (i-(castes.length-1)/2)*1.4; s.add(a.group); return a; });
+const speed = parseFloat(p.get('speed')||'0'); const t = parseFloat(p.get('t')||'0.3');
+for (let k=0;k<Math.round(t*60);k++) ants.forEach(a=>a.update(1/60, speed));
+r.render(s,c); window.__done = true;
+</script></body></html>
