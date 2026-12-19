@@ -1,0 +1,87 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#14171b">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<title>PULP — Post-Scan Disposal</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="stylesheet" href="assets/fonts/fonts.css">
+<link rel="stylesheet" href="style.css">
+<script type="importmap">{ "imports": { "three": "./vendor/three.min.js" } }</script>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div id="vignette"></div>
+<div id="flash"></div>
+
+<div id="hud" class="hidden">
+  <div class="hud-top">
+    <div class="hud-job"><div id="hud-title">JOB 1</div><div id="hud-sub">BOOK 1/1 · PAGE 1/4</div></div>
+    <div class="hud-cash"><span id="hud-cash">$0</span><div id="hud-rank">Intern</div></div>
+  </div>
+  <div class="hud-bar"><div id="hud-fill"></div><div id="hud-books"></div></div>
+  <div class="hud-chips">
+    <div id="chip-streak" class="chip hidden">🔥 <b id="streak-n">0</b> <span id="streak-x">x1</span></div>
+    <div id="chip-wind" class="chip hidden"><span id="wind-arrow">➜</span> <b id="wind-v">0.0</b> m/s</div>
+  </div>
+  <button id="btn-sound" class="icon-btn" aria-label="Toggle sound">🔊</button>
+</div>
+
+<div id="hint" class="hidden"></div>
+<div id="popups"></div>
+
+<div id="intro" class="overlay hidden">
+  <div class="intro-text" id="intro-text"></div>
+  <div class="intro-tap">tap to continue</div>
+  <button class="skip" id="intro-skip">SKIP ›</button>
+</div>
+
+<div id="title" class="overlay">
+  <div class="title-wrap">
+    <div class="logo">PULP</div>
+    <div class="logo-sub">POST-SCAN DISPOSAL</div>
+    <div class="tagline">The machines read every book. You throw them away.</div>
+    <button id="btn-start" class="big-btn">CLOCK IN</button>
+    <div class="title-stats" id="title-stats"></div>
+    <button id="btn-reset" class="link-btn hidden">reset save</button>
+  </div>
+  <div class="loading" id="loading">warming up the scanner…</div>
+</div>
+
+<div id="call" class="overlay hidden">
+  <div class="phone-card" id="phone-card">
+    <div class="call-head">
+      <div class="avatar">DOT</div>
+      <div><div class="caller">DOT · DISPATCH</div><div class="org">Pulp &amp; Sons Disposal Co.</div></div>
+    </div>
+    <div class="call-status" id="call-status">Incoming call…</div>
+    <div class="call-lines" id="call-lines"></div>
+    <div class="job-card hidden" id="job-card">
+      <div class="job-title" id="job-title"></div>
+      <div class="job-meta" id="job-meta"></div>
+    </div>
+    <div class="call-actions">
+      <button id="btn-answer" class="answer">ANSWER</button>
+      <button id="btn-accept" class="big-btn hidden">ACCEPT JOB</button>
+    </div>
+  </div>
+</div>
+
+<div id="summary" class="overlay hidden">
+  <div class="panel">
+    <div class="stamp">JOB COMPLETE</div>
+    <div class="sum-title" id="sum-title"></div>
+    <div class="sum-grid" id="sum-grid"></div>
+    <div class="sum-pay">PAY <span id="sum-pay">$0</span></div>
+    <div class="sum-rank" id="sum-rank"></div>
+    <button id="btn-next" class="big-btn">NEXT CALL</button>
+  </div>
+</div>
+
+<noscript>PULP needs JavaScript and WebGL.</noscript>
+<script type="module" src="src/main.js"></script>
+</body>
+</html>

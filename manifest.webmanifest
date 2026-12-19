@@ -1,0 +1,10 @@
+{
+  "name": "PULP — Post-Scan Disposal",
+  "short_name": "PULP",
+  "start_url": "./",
+  "display": "fullscreen",
+  "orientation": "any",
+  "background_color": "#14171b",
+  "theme_color": "#14171b",
+  "icons": [{ "src": "assets/icon.svg", "sizes": "any", "type": "image/svg+xml" }]
+}
