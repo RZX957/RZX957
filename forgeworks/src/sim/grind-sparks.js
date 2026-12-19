@@ -18,56 +18,58 @@
 import { METALS } from '../core/metals.js';
 
 const K2C = -273;
-// Spark-test chart (research/04 §4.2) — L in metres, temperatures converted K → °C.
+// Spark-test chart (research/04 §4.2) — L in metres. T0/T1 are *display* temperatures (°C) on
+// the same calibration as METALS.spark.color: the chart's 1650–2050 K steels sit in the
+// yellow-white band of our blackbody shader, cast iron starts red, W dull red, Ti white.
 // rate = relative volume, pBurst = expected bursts / carrier, gen = burst generations.
 export const SPARK_SIG = {
   wrought: {
-    L: 1.65, rate: 1.0, T0: 1700 + K2C, T1: 2000 + K2C, pBurst: 0.06, branches: [2, 3], gen: 1, burstAt: [0.8, 1.0],
+    L: 1.65, rate: 1.0, T0: 1130, T1: 1260, pBurst: 0.06, branches: [2, 3], gen: 1, burstAt: [0.8, 1.0],
     width: 1.4, shape: 'spear', k: [0.7, 1.1],
     desc: 'Long straight straw lines, very few forks, leaf-shaped "spearhead" swellings at the tips (slag).',
   },
   mild: {
-    L: 1.75, rate: 1.0, T0: 1950 + K2C, T1: 2000 + K2C, pBurst: 0.22, branches: [3, 4], gen: 1, burstAt: [0.6, 1.0],
+    L: 1.75, rate: 1.0, T0: 1240, T1: 1290, pBurst: 0.22, branches: [3, 4], gen: 1, burstAt: [0.6, 1.0],
     width: 1.2, shape: 'fork', k: [0.7, 1.1],
     desc: 'Long straight yellow-white carriers ending in a few simple 3–4 way forks.',
   },
   c1045: {
-    L: 1.5, rate: 0.9, T0: 1950 + K2C, T1: 2050 + K2C, pBurst: 0.65, branches: [4, 6], gen: 2, burstAt: [0.4, 1.0],
+    L: 1.5, rate: 0.9, T0: 1270, T1: 1320, pBurst: 0.65, branches: [4, 6], gen: 2, burstAt: [0.4, 1.0],
     width: 1.0, shape: 'star', k: [0.8, 1.2],
     desc: 'Forked carriers plus a fair number of small star bursts along the outer half.',
   },
   c1095: {
-    L: 1.4, rate: 0.85, T0: 2000 + K2C, T1: 2050 + K2C, pBurst: 1.6, branches: [6, 10], gen: 3, burstAt: [0.15, 1.0],
+    L: 1.4, rate: 0.85, T0: 1300, T1: 1340, pBurst: 1.6, branches: [6, 10], gen: 3, burstAt: [0.15, 1.0],
     width: 0.8, shape: 'star', k: [0.9, 1.3],
     desc: 'Bushy "chrysanthemum": repeated star bursts that start right at the wheel, bursts on bursts.',
   },
   damascus: {
-    L: 1.4, rate: 0.85, T0: 1990 + K2C, T1: 2050 + K2C, pBurst: 1.3, branches: [6, 9], gen: 3, burstAt: [0.2, 1.0],
+    L: 1.4, rate: 0.85, T0: 1290, T1: 1340, pBurst: 1.3, branches: [6, 9], gen: 3, burstAt: [0.2, 1.0],
     width: 0.85, shape: 'star', k: [0.9, 1.3], mixNickel: 0.22,
     desc: 'High-carbon bushy stars mixed with short, wavy orange nickel streaks (1095 + 15N20 layers).',
   },
   castiron: {
-    L: 0.63, rate: 0.35, T0: 1250 + K2C, T1: 1650 + K2C, pBurst: 0.95, branches: [3, 5], gen: 2, burstAt: [0.35, 1.0],
-    width: 0.6, shape: 'repeat', k: [1.6, 2.4], droop: 2.2,
+    L: 0.8, rate: 0.5, T0: 930, T1: 1110, pBurst: 1.1, branches: [3, 5], gen: 2, burstAt: [0.3, 1.0],
+    width: 0.75, shape: 'repeat', k: [1.3, 1.9], droop: 2.2,
     desc: 'Short, low, dull-red streams that turn straw and fizz with many small repeating sparklers; heavy droop.',
   },
   stainless: {
-    L: 1.25, rate: 0.5, T0: 1650 + K2C, T1: 1900 + K2C, pBurst: 0.1, branches: [2, 3], gen: 1, burstAt: [0.7, 1.0],
+    L: 1.25, rate: 0.55, T0: 1110, T1: 1180, pBurst: 0.1, branches: [2, 3], gen: 1, burstAt: [0.7, 1.0],
     width: 0.85, shape: 'fork', k: [0.9, 1.3],
     desc: 'Thinner, shorter orange-straw carriers, few forks (Cr/Ni suppress the carbon burst).',
   },
   titanium: {
-    L: 1.2, rate: 0.7, T0: 2600 + K2C, T1: 2900 + K2C, pBurst: 0.55, branches: [3, 6], gen: 1, burstAt: [0.6, 1.0],
+    L: 1.2, rate: 0.7, T0: 1650, T1: 1800, pBurst: 0.55, branches: [3, 6], gen: 1, burstAt: [0.6, 1.0],
     width: 1.4, shape: 'white', k: [0.8, 1.2],
     desc: 'Brilliant dazzling WHITE, thick carriers that flare into white star bursts near the end.',
   },
   tungsten: {
-    L: 0.32, rate: 0.12, T0: 1100 + K2C, T1: 1200 + K2C, pBurst: 0, branches: [0, 0], gen: 0, burstAt: [1, 1],
-    width: 0.6, shape: 'foxtail', k: [1.4, 2.0],
+    L: 0.32, rate: 0.2, T0: 790, T1: 850, pBurst: 0, branches: [0, 0], gen: 0, burstAt: [1, 1],
+    width: 0.9, shape: 'foxtail', k: [1.4, 2.0],
     desc: 'Very few, short, DULL red streaks whose tips broaden and fade — the "fox tail".',
   },
   meteoric: {
-    L: 0.9, rate: 0.45, T0: 1330 + K2C, T1: 1420 + K2C, pBurst: 0.08, branches: [2, 3], gen: 1, burstAt: [0.7, 1.0],
+    L: 0.9, rate: 0.45, T0: 1010, T1: 1070, pBurst: 0.08, branches: [2, 3], gen: 1, burstAt: [0.7, 1.0],
     width: 0.7, shape: 'wavy', k: [1.1, 1.5],
     desc: 'Iron-nickel: shortish orange streaks that waver, almost no bursts.',
   },
@@ -93,7 +95,7 @@ export function sparkSignature(id) {
 }
 
 // Nickel-ish secondary population (damascus 15N20 layers): short wavy orange, no bursts.
-const NICKEL = { L: 0.35, rate: 1, T0: 1350 + K2C, T1: 1380 + K2C, pBurst: 0, branches: [0, 0], gen: 0, burstAt: [1, 1], width: 0.55, shape: 'wavy', k: [1.6, 2.2] };
+const NICKEL = { L: 0.35, rate: 1, T0: 1000, T1: 1030, pBurst: 0, branches: [0, 0], gen: 0, burstAt: [1, 1], width: 0.55, shape: 'wavy', k: [1.6, 2.2] };
 
 export const CARRIER_COOL = 0.37; // tag: carriers get this exact cool value (oxidation heating pass)
 
@@ -160,8 +162,11 @@ export class SparkFX {
       const T = s.T0 + Math.random() * (s.T1 - s.T0) * 0.4;
       const size = 0.0021 * s.width * (o.sizeScale || 1) * (0.6 + Math.random() * 0.8);
       const j = (Math.random() - 0.5) * 2 * (o.jitterAxis || 0);
-      const px = o.px + o.ax * j, py = o.py + o.ay * j, pz = o.pz + o.az * j;
       const vx = dx * v0, vy = dy * v0, vz = dz * v0;
+      // continuous emission: each spark left the wheel at a random instant within this frame,
+      // so pre-advance it (prevents every spark stacking on the contact point)
+      const sub = Math.random() * (o.dt || 0);
+      const px = o.px + o.ax * j + vx * sub, py = o.py + o.ay * j + vy * sub, pz = o.pz + o.az * j + vz * sub;
       const idx = this.push(px, py, pz, vx, vy, vz, T, life, size, drag, CARRIER_COOL);
       if (idx < 0) return;
       this.emitted++;
@@ -239,7 +244,7 @@ export class SparkFX {
     for (let r = 0; r < rays; r++) {
       const u = Math.random() * 2 - 1, th = Math.random() * 6.2832, s = Math.sqrt(1 - u * u);
       const sp = spdA + Math.random() * (spdB - spdA);
-      const sub = gen > 1 && Math.random() < 0.4;
+      const sub = gen > 1 && Math.random() < (gen > 2 ? 0.35 : 0.2);
       const life = lifeA + Math.random() * (lifeB - lifeA);
       this.push(px, py, pz, vx + s * Math.cos(th) * sp, vy + u * sp, vz + s * Math.sin(th) * sp,
         T, life, this.size[i] * sizeK, 2.4, 1.6, sub ? life * (0.5 + Math.random() * 0.3) : -1, sub ? 2 + (gen > 2 ? 1 : 0) : 0);
@@ -293,9 +298,9 @@ export class SparkFX {
   _fire(i, q) {
     switch (this.kind[i]) {
       case 1: this._fork(i, this.br[i]); break;                                        // fork
-      case 2: this._star(i, this.br[i], 2.5, 7, 0.04, 0.14, 0.6, 160, this.gen[i], q === 0 ? 1.6 : 0); break; // star / chrysanthemum
-      case 3: this._star(i, this.br[i], 1.5, 4, 0.03, 0.08, 0.5, 120, this.gen[i], 0); break; // cast-iron sparklers
-      case 4: this._star(i, this.br[i], 3, 8, 0.05, 0.16, 0.7, 250, 1, 3.2); break;    // titanium white flash
+      case 2: this._star(i, this.br[i], 1.0, 3.2, 0.025, 0.075, 0.55, 70, this.gen[i], q === 0 ? 1.5 : 0); break; // star / chrysanthemum
+      case 3: this._star(i, this.br[i], 0.8, 2.4, 0.02, 0.055, 0.6, 160, this.gen[i], 1.2); break; // cast-iron sparklers
+      case 4: this._star(i, this.br[i], 1.6, 4.5, 0.04, 0.1, 0.7, 150, 1, 2.6); break;    // titanium white flash
       case 5: { // spear / leaf: a swelling fat bright blob detached at the tip
         const i3 = i * 3;
         if (q === 0) {

@@ -104,8 +104,8 @@ function plateTex() {
     g.fillStyle = '#b9b4a6'; g.fillRect(0, 0, w, h);
     g.strokeStyle = '#3a3a3a'; g.lineWidth = 6; g.strokeRect(6, 6, w - 12, h - 12);
     g.fillStyle = '#1a1a1a'; g.textAlign = 'center'; g.textBaseline = 'middle';
-    g.font = 'bold 54px Arial'; g.fillText('FORGEWORKS  300 t', w / 2, 52);
-    g.font = '24px Arial'; g.fillText('H-FRAME HYDRAULIC PRESS · 700 bar · Ø300 BORE', w / 2, 98);
+    g.font = 'bold 46px Arial'; g.fillText('FORGEWORKS · 300 t', w / 2, 52);
+    g.font = '21px Arial'; g.fillText('H-FRAME HYDRAULIC PRESS · 700 bar · Ø300 BORE', w / 2, 98);
     for (const [x, y] of [[20, 20], [w - 20, 20], [20, h - 20], [w - 20, h - 20]]) { g.fillStyle = '#666'; g.beginPath(); g.arc(x, y, 6, 0, 7); g.fill(); }
   });
 }
@@ -250,7 +250,7 @@ export function buildPressProps(group) {
   sign.position.set(-(D.uprightX + 0.08), 1.62, 0.227); group.add(sign);
 
   // ---- polycarbonate shields (toggleable meshes)
-  const polyMat = new THREE.MeshPhysicalMaterial({ color: 0xdfe8f0, metalness: 0, roughness: 0.04, transparent: true, opacity: 0.1, depthWrite: false, side: THREE.DoubleSide, envMapIntensity: 1.4, clearcoat: 1 });
+  const polyMat = new THREE.MeshPhysicalMaterial({ color: 0xdfe8f0, metalness: 0, roughness: 0.05, transparent: true, opacity: 0.05, depthWrite: false, side: THREE.DoubleSide, envMapIntensity: 0.5 });
   const shieldGeo = new THREE.PlaneGeometry(2 * D.shieldHalfX, D.shieldH);
   const shields = [-1, 1].map((sz) => {
     const m = new THREE.Mesh(shieldGeo, polyMat);

@@ -105,7 +105,7 @@ export class RigidBox {
       if (deepest > 0) this.pos.y += deepest * 0.6;
     }
     // sleep
-    if (this.vel.lengthSq() < 0.0009 && this.w.lengthSq() < 0.01) { this._still += dt; if (this._still > 0.6) { this.sleeping = true; this.vel.set(0, 0, 0); this.w.set(0, 0, 0); } } else this._still = 0;
+    if (this.vel.lengthSq() < 0.004 && this.w.lengthSq() < 0.06) { this._still += dt; if (this._still > 0.6) { this.sleeping = true; this.vel.set(0, 0, 0); this.w.set(0, 0, 0); } } else this._still = 0;
     return impact;
   }
 }

@@ -38,7 +38,8 @@ export const WELD_THERMAL = {
   titanium:  { k: 12,  rhoC: 2.4e6, Ts: 1604, Tl: 1660, eps: 0.5 },
 };
 
-const SIGMA = 5.67e-14; // W/(mm²K⁴)
+const SIGMA = 5.67e-14;
+const smooth01 = (x) => { const t = x < 0 ? 0 : x > 1 ? 1 : x; return t * t * (3 - 2 * t); }; // W/(mm²K⁴)
 const T_AMB = 20;
 
 export class WeldSim {
@@ -250,7 +251,9 @@ export class WeldSim {
       if (t > this.oxPeak[c] && t > 180) {
         let shielded = false;
         if (sh) {
-          const x = HEAT.x0 + ((c % NX) + 0.5) * HEAT.dx - sh.shieldX, z = HEAT.z0 + (((c / NX) | 0) + 0.5) * HEAT.dx - sh.shieldZ;
+          // gas envelope: circle under the cup, trailing ~2× behind the torch as the gas drifts back
+          let x = HEAT.x0 + ((c % NX) + 0.5) * HEAT.dx - sh.shieldX; const z = HEAT.z0 + (((c / NX) | 0) + 0.5) * HEAT.dx - sh.shieldZ;
+          if (x * (sh.shieldDir || 1) < 0) x *= 0.5;
           shielded = x * x + z * z < shR2;
         }
         if (!shielded && arc && arc.slagShield && t > 300) {
@@ -258,7 +261,7 @@ export class WeldSim {
           const bi = Math.round(((c % NX) + 0.5) * HEAT.dx / BEADG.dx), bj = Math.round((HEAT.z0 + (((c / NX) | 0) + 0.5) * HEAT.dx - BEADG.z0) / BEADG.dx);
           if (bj >= 0 && bj < BEADG.nz && bi < BEADG.nx && this.slag[bj * BEADG.nx + bi] > 0.2) shielded = true;
         }
-        if (!shielded) this.oxPeak[c] += (t - this.oxPeak[c]) * Math.min(1, dt * 6); // tint grows over ~0.2 s exposure
+        if (!shielded) this.oxPeak[c] += (t - this.oxPeak[c]) * Math.min(1, dt * 1.6); // oxide film needs ~0.5–1 s of exposure (time-at-temperature, §2.6)
       }
       // burn-through: both layers superheated -> pool falls through (§1.7 p ≥ t)
       if (this.hole[c] < 0.5) {
@@ -370,7 +373,8 @@ export class WeldSim {
     let stackH = 0;
     if (o.stack) {
       const c0 = Math.round((o.cz - BEADG.z0) / bx) * NX + Math.round((o.cx - BEADG.x0) / bx);
-      if (c0 >= 0 && c0 < this.B && this.base[c0] > 0.3) stackH = this.base[c0] * 0.75;
+      // only on an earlier, already-solidified pass (the current pass's fresh metal is still molten)
+      if (c0 >= 0 && c0 < this.B && this.base[c0] > 0.3 && this.sampleT(o.cx, o.cz) < this.Ts - 150) stackH = this.base[c0] * 0.75;
     }
     const H = o.H, toeK = 1.0 + (1 - o.toe) * 2.5; // cold -> steep convex toes (cold lap)
     const tail = 1 + o.elong;
@@ -387,10 +391,14 @@ export class WeldSim {
         if (dseg < 1.25) {
           let cap = 0;
           if (H > 0) {
-            if (dseg < 1) cap = H * Math.pow(1 - dseg * dseg, 0.55 / toeK + 0.25);
-            else cap = 0;
+            // parabolic crown; hot/wetted puddles flatten into the toes (toe angle 120–150°),
+            // cold puddles stand proud with steep, ropey toes (cold lap)
+            const e = 0.45 / toeK + 0.75;
+            if (dseg < 1) cap = H * Math.pow(1 - dseg * dseg, e);
+            const wet = 0.12 * H * (1 - toeK / 3.5);                        // wetted foot blending into the plate
+            if (dseg < 1.25) cap += wet * (1 - smooth01((dseg - 0.7) / 0.55));
           }
-          const v = stackH + cap;
+          const v = stackH * (1 - smooth01((dseg - 0.75) / 0.5)) + cap;
           if (v > this.base[c]) {
             if (stackH > 0) this.pit[c] *= 0.3;
             this.base[c] = v;

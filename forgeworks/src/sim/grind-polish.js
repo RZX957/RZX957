@@ -131,27 +131,28 @@ export class PolishSurface {
   }
 
   /**
-   * Belt contact. cx = centre of the contact band in piece-u (0..1), tilt (rad) = rotation of the
+   * Belt contact. off = (piece centre − belt centre) / piece length, tilt (rad) = rotation of the
    * piece in its own plane relative to the belt, bandW = belt width / piece length, pressure 0..1.
+   * Across-belt coordinate of a texel (piece-length units): x_b = (u−½)·cos t − v·(h/l)·sin t − off.
    * Returns {removed, contact} for sparks / sound.
    */
-  grind(dt, cx, tilt, bandW, pressure, beltSpeedK) {
+  grind(dt, off, tilt, bandW, pressure, beltSpeedK) {
     const gr = GRITS[this.grit];
     const ct = Math.cos(tilt), st = Math.sin(tilt);
     // scratch direction in piece space: belt runs along belt-y → piece angle = π/2 − tilt
     let th = Math.PI / 2 - tilt; th = ((th % Math.PI) + Math.PI) % Math.PI;
     const asp = SIZE.y / SIZE.x;
-    const k = gr.cut * pressure * this.hardK * beltSpeedK * dt * 1.25;
+    const k = gr.cut * pressure * this.hardK * beltSpeedK * dt * 1.7;
     let removed = 0, contact = 0;
-    const x0 = Math.max(0, Math.floor((cx - bandW * 1.6) * W)), x1 = Math.min(W - 1, Math.ceil((cx + bandW * 1.6) * W));
+    const spread = 0.5 * asp * Math.abs(st) / ct + bandW * 0.7 / ct;
+    const x0 = Math.max(0, Math.floor((0.5 + off / ct - spread) * W)), x1 = Math.min(W - 1, Math.ceil((0.5 + off / ct + spread) * W));
     for (let y = 0; y < H; y++) {
       const vy = (y + 0.5) / H - 0.5;
       for (let x = x0; x <= x1; x++) {
         const i = y * W + x;
         if (!this.mask[i]) continue;
-        const ux = (x + 0.5) / W - cx;
         // distance across the belt (belt frame x′) in units of piece length
-        const xb = ux * ct + vy * asp * st;
+        const xb = ((x + 0.5) / W - 0.5) * ct - vy * asp * st - off;
         const c = 1 - Math.min(1, Math.max(0, (Math.abs(xb) - bandW * 0.5) / (bandW * 0.15)));
         if (c <= 0) continue;
         contact += c;
@@ -163,7 +164,7 @@ export class PolishSurface {
         }
         // remove old deeper scratches (finer grit = slower), lay down current grit's
         const g1 = this.g1[i];
-        const ease = g1 >= this.grit ? 3.0 : Math.sqrt(gr.rough / GRITS[g1].rough) * 1.1 + 0.15;
+        const ease = g1 >= this.grit ? 3.0 : Math.sqrt(gr.rough / GRITS[g1].rough) * 1.1 + 0.3;
         const d1 = Math.min(this.a1[i], r * ease);
         this.a1[i] -= d1; removed += d1 * GRITS[g1].amp;
         this.a2[i] += (1 - this.a2[i]) * Math.min(1, r * 3.2);
@@ -180,8 +181,7 @@ export class PolishSurface {
     for (let gy = 0; gy < GH; gy++) {
       const vy = (gy + 0.5) / GH - 0.5;
       for (let gx = 0; gx < GW; gx++) {
-        const ux = (gx + 0.5) / GW - cx;
-        const xb = ux * ct + vy * asp * st;
+        const xb = ((gx + 0.5) / GW - 0.5) * ct - vy * asp * st - off;
         const c = 1 - Math.min(1, Math.max(0, (Math.abs(xb) - bandW * 0.5) / (bandW * 0.3)));
         if (c > 0) this.T[gy * GW + gx] += dTdt * c * dt;
       }
@@ -257,10 +257,11 @@ export class PolishSurface {
       n++;
       const r = this.roughAt(i);
       rSum += r;
-      if (r < 0.06 && this.scale[i] < 0.05) mirror++;
+      const left = this.g1[i] < this.grit ? this.a1[i] * GRITS[this.g1[i]].amp : 0;
+      if (r < 0.06 && this.scale[i] < 0.05 && left < 0.03) mirror++;
       if (this.burn[i] > 205) burnt++;
       if (this.scale[i] > 0.2) scaleLeft++;
-      if (this.g1[i] < 5 && this.a1[i] * GRITS[this.g1[i]].amp > 0.06) scratchLeft++;
+      if (this.g1[i] < this.grit && this.a1[i] * GRITS[this.g1[i]].amp > 0.04) scratchLeft++;
     }
     return { mirror: mirror / n, burnt: burnt / n, scaleLeft: scaleLeft / n, meanRough: rSum / n, scratchLeft: scratchLeft / n };
   }
@@ -287,7 +288,7 @@ export class PolishSurface {
         let R = 40 + 215 * shine, G = 44 + 211 * shine, B = 52 + 203 * shine;
         if (this.scale[i] > 0.1) { R *= 0.45; G *= 0.48; B *= 0.6; }
         const sc = this.a1[i] * GRITS[this.g1[i]].amp;
-        if (this.g1[i] < this.grit && sc > 0.04) { R = R * 0.6 + 140 * sc; G *= 0.75; B *= 0.6; }   // leftover coarser scratches
+        if (this.g1[i] < this.grit && sc > 0.03) { const k = Math.min(1, sc * 4) * (((x + y) & 3) < 2 ? 1 : 0.55); R = R * (1 - k) + 255 * k; G = G * (1 - k) + 120 * k; B = B * (1 - k) + 40 * k; }   // leftover coarser scratches (orange hatch)
         if (this.burn[i] > 200) { const b = Math.min(1, (this.burn[i] - 200) / 120); R = R * (1 - b) + 60 * b; G = G * (1 - b) + 90 * b; B = B * (1 - b) + 255 * b; }
         if (this.smudge[i] > 0.1) { const s = this.smudge[i] * 0.8; R *= 1 - s; G *= 1 - s; B *= 1 - s; }
         d[j] = R; d[j + 1] = G; d[j + 2] = B; d[j + 3] = 255;

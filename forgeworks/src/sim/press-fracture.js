@@ -169,6 +169,7 @@ function decimate(arr, max) {
 // ------------------------------------------------------------------ rigid body
 const _m = new THREE.Matrix3();
 const _q = new THREE.Quaternion();
+const _m4 = new THREE.Matrix4();
 const _r = new THREE.Vector3(), _vp = new THREE.Vector3(), _t = new THREE.Vector3(), _rn = new THREE.Vector3();
 
 export class Body {
@@ -204,7 +205,7 @@ export function stepBodies(bodies, dt, planes, onImpact) {
     b.pos.addScaledVector(b.v, dt);
     const wl = b.w.length();
     if (wl > 1e-6) { _q.setFromAxisAngle(_t.copy(b.w).multiplyScalar(1 / wl), wl * dt); b.q.premultiply(_q).normalize(); }
-    _m.setFromMatrix4(new THREE.Matrix4().makeRotationFromQuaternion(b.q));
+    _m.setFromMatrix4(_m4.makeRotationFromQuaternion(b.q));
     const me = _m.elements;
     const S = b.supports;
     let contact = false;
@@ -417,7 +418,7 @@ if (uMode < 0.5) diffuseColor.rgb *= mix(0.5, 1.15, fwV.x) * mix(0.55, 1.0, fwEd
 else if (uMode < 1.5) diffuseColor.rgb *= 0.7 + 0.45 * fw_fbm(vL * uGrain * 0.5);
 else diffuseColor.rgb *= mix(0.55, 1.35, fwV.x * fwV.x);`)
       .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>
-if (uMode < 0.5) roughnessFactor = mix(0.08, 0.32, fwV.y);
+if (uMode < 0.5) roughnessFactor = mix(0.14, 0.4, fwV.y);
 else if (uMode > 1.5) roughnessFactor = mix(0.3, 0.9, fwV.y);`)
       .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
 {

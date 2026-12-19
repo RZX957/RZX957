@@ -14,7 +14,7 @@ const TINTS = {
   stainless: [[250, '#d8d4cc', 0], [290, '#E8D9A8', 0.75], [340, '#D9B86A', 0.9], [370, '#C79A3A', 1], [390, '#8E5B2E', 1], [420, '#6E3F4F', 1],
     [450, '#4E2C6E', 1], [540, '#2E4FA8', 1], [600, '#24407A', 1], [700, '#5A5A5E', 1], [900, '#2A2A2A', 1]],
   mild: [[200, '#cfcfcf', 0], [220, '#E8D9A0', 0.6], [240, '#D4B060', 0.85], [255, '#9A6A35', 1], [270, '#6A3F6E', 1], [290, '#2E3F8E', 1],
-    [310, '#4F78B0', 1], [340, '#6A6E74', 1], [450, '#4A4A4E', 1], [600, '#2a2a2c', 1], [900, '#1c1c1e', 1]],
+    [310, '#4F78B0', 1], [340, '#6A6E74', 1], [450, '#5A5C62', 0.9], [600, '#4a4b50', 0.8], [900, '#3a3b40', 0.75]],
   titanium: [[300, '#d0d0d0', 0], [380, '#E8DCA8', 0.7], [430, '#CDA65A', 1], [480, '#A8743A', 1], [530, '#7A4A30', 1], [580, '#6A3F8A', 1],
     [640, '#3A5AB0', 1], [720, '#7FA6D0', 1], [800, '#8A8C90', 1], [950, '#D8D8D6', 1]],
   aluminum: [[300, '#d0d0d0', 0], [450, '#b8babd', 0.35], [620, '#9a9c9f', 0.6]],
@@ -165,7 +165,7 @@ float fwNV = clamp(dot(normalize(vViewPosition), vec3(0.0, 0.0, 1.0)), 0.0, 1.0)
 fwTintC *= 0.85 + 0.3 * fwNV;
 fwPlate = mix(fwPlate, fwTintC, fwTintS.a * 0.92);
 // weld metal: slightly different grain; MIG silicate islands appear as glassy dark specks
-vec3 fwWeldC = mix(fwPlate, mix(fwBase * 1.04, fwTintC, fwTintS.a * 0.85), fwWeld);
+vec3 fwWeldC = mix(fwPlate, mix(fwBase * (0.8 + 0.12 * fw_noise(vec3(vP.xz * 2.0, 3.0))), fwTintC, fwTintS.a * 0.55), fwWeld);
 float fwSil = smoothstep(0.80, 0.86, fw_noise(vec3(vP.xz * 1.3, 7.0))) * fwWeld * uFresh;
 fwWeldC = mix(fwWeldC, vec3(0.12, 0.09, 0.05), fwSil * 0.8);
 vec3 fwMillC = vec3(0.045, 0.048, 0.055) * (0.7 + 0.6 * fw_noise(vec3(vP.xz * 2.2, 5.0)));
@@ -184,8 +184,8 @@ vec3 fwSlagC = vec3(0.05, 0.042, 0.035) * (0.75 + 0.5 * fw_noise(vec3(vP.xz * 3.
 fwC = mix(fwC, fwSlagC, fwSlag * (1.0 - fwLiq));
 diffuseColor.rgb = fwC;`)
       .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>
-float fwR = mix(0.24 + 0.16 * fwStreak, 0.62, fwMill * (1.0 - fwWeld));
-fwR = mix(fwR, 0.2 + 0.1 * fwN, fwWeld);
+float fwR = mix(max(roughnessFactor, 0.3) + 0.18 * fwStreak, 0.62, fwMill * (1.0 - fwWeld));
+fwR = mix(fwR, 0.1 + 0.12 * fwN, fwWeld);
 fwR = mix(fwR, 0.06, fwSil * 0.7);
 fwR = mix(fwR, 0.85, clamp(fwSoot, 0.0, 1.0) * 0.8);
 fwR = mix(fwR, 0.7, fwFrost * 0.7);
@@ -224,7 +224,7 @@ if (vTop > 0.5) {
   // floating oxide islands drift outward on the pool (Marangoni, dγ/dT < 0)
   vec2 fwD2 = vP.xz - uArc.xy; float fwr = length(fwD2) + 1e-3;
   float fwIsl = smoothstep(0.62, 0.72, fw_noise(vec3(fwD2 / fwr * 2.5 + vec2(0.0, 0.0), fwr * 0.9 - uTime * 2.2)));
-  e *= mix(1.0, 1.35 - 0.7 * fwIsl, fwLiq);
+  e *= mix(1.0, 2.6 - 1.3 * fwIsl, fwLiq);
   e *= mix(1.0, 0.75 + 0.5 * fwCrack, fwSlag);
   totalEmissiveRadiance += fw_blackbody(fwT) * e;
 }`);
@@ -266,7 +266,7 @@ export function createGlowSprite() {
       gl_Position = projectionMatrix * mv; }`,
     fragmentShader: `uniform vec3 uColor, uHaloCol; uniform float uCore, uHalo; varying vec2 vUv;
       void main(){ float r2 = dot(vUv, vUv); if (r2 > 1.0) discard;
-        vec3 c = uColor * uCore * exp(-r2 * 140.0) + uHaloCol * uHalo * exp(-r2 * 9.0) * (1.0 - r2);
+        vec3 c = uColor * uCore * exp(-r2 * 900.0) + uHaloCol * uHalo * exp(-r2 * 14.0) * (1.0 - r2);
         gl_FragColor = vec4(c, 1.0); }`,
     blending: THREE.AdditiveBlending, transparent: true, depthWrite: false, depthTest: true,
   });

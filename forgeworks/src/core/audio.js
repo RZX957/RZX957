@@ -214,6 +214,7 @@ export class AudioEngine {
     const ctx = this.ctx, t = ctx.currentTime, out = this._out(pan);
     const f = 2600 * pitch * (0.8 + Math.random() * 0.5);
     [1, 2.76, 5.4].forEach((r, i) => {
+      if (f * r > 16000) return; // above hearing / Nyquist on 32 kHz devices
       const o = ctx.createOscillator(); o.frequency.value = f * r;
       const g = ctx.createGain(); g.gain.setValueAtTime(vol / (1 + i * 1.5), t); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.12 / (1 + i));
       o.connect(g).connect(out); o.start(t); o.stop(t + 0.2);
