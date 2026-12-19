@@ -108,7 +108,9 @@ float fdCrust; float fdFs; float fdDef; float fdGrainR; float fdH;`)
   // grains of the frozen surface (spangle / dendrite crystal pattern)
   vec3 g = fd_voro(nc.xy * 3.2 * uGrain + 3.1);
   fdGrainR = g.z;
-  float dend = fw_noise(vec3(nc.xy * 90.0 * uGrain, g.z * 10.0));
+  vec2 dq = nc.xy * 90.0 * uGrain;
+  float dendAA = clamp(1.5 - 2.0 * length(fwidth(dq)), 0.0, 1.0);   // drop dendrite detail once it is sub-pixel
+  float dend = fw_noise(vec3(dq, g.z * 10.0)) * dendAA;
   vec3 liquidC = diffuseColor.rgb * 0.92;
   vec3 solidC = diffuseColor.rgb * (0.86 + 0.22 * g.z * uSpangle + 0.06 * dend);
   vec3 base = mix(liquidC, solidC, fdFs);
@@ -124,7 +126,7 @@ float fdCrust; float fdFs; float fdDef; float fdGrainR; float fdH;`)
   fdH = fdCrust * 0.8 + fdFs * (g.x * 0.25 + dend * 0.12) * uSpangle + fdDef * -0.6;
 }`)
       .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>
-roughnessFactor = mix(0.03, uSolidRough * (0.75 + 0.5 * fdGrainR), fdFs);
+roughnessFactor = mix(0.07, uSolidRough * (0.75 + 0.5 * fdGrainR), fdFs);
 roughnessFactor = mix(roughnessFactor, 0.82, fdCrust);
 roughnessFactor = clamp(roughnessFactor + fdDef * 0.45, 0.02, 1.0);`)
       .replace('#include <metalnessmap_fragment>', `#include <metalnessmap_fragment>
@@ -136,7 +138,10 @@ metalnessFactor = mix(1.0, 0.2, fdCrust);`)
   float hx = dFdx(fdH), hy = dFdy(fdH);
   vec3 r1 = cross(dpdy, normal), r2 = cross(normal, dpdx);
   float det = dot(dpdx, r1);
-  vec3 grad = sign(det) * (hx * r1 + hy * r2) * 0.0007 * uBump;
+  // fade sub-pixel relief (it would only alias into glitter at a distance)
+  float px = length(dpdx) + length(dpdy);
+  float aa = clamp(0.0016 / max(px, 1e-6), 0.0, 1.0);
+  vec3 grad = sign(det) * (hx * r1 + hy * r2) * 0.0007 * uBump * aa * mix(0.4, 1.0, fdFs);
   normal = normalize(abs(det) * normal - grad);
 }`)
       .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>

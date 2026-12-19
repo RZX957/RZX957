@@ -32,10 +32,10 @@ export const COLD = 1, PORE = 2, INCL = 4;
 
 // --------------------------------------------------------------------------- mold types
 export const MOLD_MATERIALS = {
-  castiron: { name: 'Cast-iron', h: 2500, Cm: 84000, k: 46, rough: 0.32, permeable: false },
-  steel: { name: 'Steel', h: 2500, Cm: 76000, k: 40, rough: 0.28, permeable: false },
-  graphite: { name: 'Graphite', h: 3000, Cm: 38000, k: 120, rough: 0.22, permeable: false },
-  sand: { name: 'Green sand', h: 600, Cm: 28000, k: 0.8, rough: 0.72, permeable: true },
+  castiron: { name: 'Cast-iron', h: 2500, Cm: 84000, e: 12900, k: 46, rough: 0.32, permeable: false },
+  steel: { name: 'Steel', h: 2500, Cm: 76000, e: 12400, k: 40, rough: 0.28, permeable: false },
+  graphite: { name: 'Graphite', h: 1800, Cm: 38000, e: 12400, k: 120, rough: 0.22, permeable: false },
+  sand: { name: 'Green sand', h: 600, Cm: 28000, e: 1130, k: 0.8, rough: 0.72, permeable: true },
 };
 
 function star(g, cx, cy, R, r, n = 5) {
@@ -57,7 +57,7 @@ function text(g, str, x, y, size, weight = 900) {
   g.fillText(str, 0, 0); g.restore();
 }
 
-const COIN_X = [-0.052, -0.008, 0.036, 0.080];
+const COIN_X = [-0.088, -0.044, 0.044, 0.088]; // central sprue cup: shortest flow path (fluidity length)
 
 /** Mold catalogue. Coordinates in metres, mold-local (x along the mold, z toward viewer). */
 export const MOLDS = {
@@ -72,12 +72,12 @@ export const MOLDS = {
     relief: [{ depth: 0.0007, draw: (g) => text(g, 'FORGEWORKS', 0.012, 0, 0.0115) }],
   },
   coin: {
-    name: 'Coin tray (graphite)', mat: 'graphite', thick: 0.032, aim: [-0.098, 0],
+    name: 'Coin tray (graphite)', mat: 'graphite', thick: 0.032, aim: [0, 0],
     layers: [
-      { depth: 0.010, draft: 0.004, draw: (g) => { g.beginPath(); g.arc(-0.098, 0, 0.016, 0, 7); g.fill(); } },
-      { depth: 0.0035, draft: 0.0015, draw: (g) => rrect(g, -0.098, -0.0035, 0.2, 0.007, 0.0034) },
-      { depth: 0.0028, draft: 0.001, draw: (g) => { for (const cx of COIN_X) { g.fillRect(cx - 0.0025, -0.025, 0.005, 0.05); } } },
-      { depth: 0.0033, draft: 0.0012, draw: (g) => { for (const cx of COIN_X) for (const s of [-1, 1]) { g.beginPath(); g.arc(cx, s * 0.034, 0.0145, 0, 7); g.fill(); } } },
+      { depth: 0.014, draft: 0.005, draw: (g) => { g.beginPath(); g.arc(0, 0, 0.018, 0, 7); g.fill(); } }, // pouring cup (buffer)
+      { depth: 0.0055, draft: 0.0015, draw: (g) => rrect(g, -0.092, -0.005, 0.184, 0.010, 0.0049) }, // runner: Q ≈ w·h·√(g·h) ≈ 13 mL/s each way
+      { depth: 0.0038, draft: 0.001, draw: (g) => { for (const cx of COIN_X) { g.fillRect(cx - 0.003, -0.025, 0.006, 0.05); } } },
+      { depth: 0.0036, draft: 0.0012, draw: (g) => { for (const cx of COIN_X) for (const s of [-1, 1]) { g.beginPath(); g.arc(cx, s * 0.034, 0.0145, 0, 7); g.fill(); } } },
     ],
     relief: [{ depth: 0.0008, draw: (g) => {
       for (const cx of COIN_X) for (const s of [-1, 1]) {
@@ -213,6 +213,7 @@ export class MoldSim {
     this.d = new Float32Array(N); this.H = new Float32Array(N); this.T = new Float32Array(N).fill(TA);
     this.fs = new Float32Array(N); this.ox = new Float32Array(N);
     this.Tm = new Float32Array(N).fill(TA); this.TmPeak = new Float32Array(N).fill(TA);
+    this.Tb = new Float32Array(N).fill(TA); this.Es = new Float32Array(N); // mold bulk T + surface excess energy (J/m²)
     this.fL = new Float32Array(N); this.fR = new Float32Array(N); this.fU = new Float32Array(N); this.fD = new Float32Array(N);
     this.Vn = new Float32Array(N); this.En = new Float32Array(N); this.On = new Float32Array(N);
     this.def = new Uint8Array(N); this.fid = new Uint8Array(N);
@@ -230,7 +231,7 @@ export class MoldSim {
     this.p = p; this.mold = mold;
     this.d.fill(0); this.fs.fill(0); this.ox.fill(0); this.def.fill(0); this.fid.fill(0);
     this.fL.fill(0); this.fR.fill(0); this.fU.fill(0); this.fD.fill(0);
-    this.T.fill(TA); this.H.fill(this.HofT(TA)); this.Tm.fill(moldT); this.TmPeak.fill(moldT);
+    this.T.fill(TA); this.H.fill(this.HofT(TA)); this.Tm.fill(moldT); this.TmPeak.fill(moldT); this.Tb.fill(moldT); this.Es.fill(0);
     this.tSolid.fill(0); this.tWet.fill(-1);
     this.time = 0; this.flowAct = 0; this.lastInflow = -10; this.spilled = 0; this.poured = 0;
     this.pourSeq = 0; this.origins.length = 0; this.events.length = 0;
@@ -264,8 +265,9 @@ export class MoldSim {
 
   /** Stream impact: volume (m³) at temperature T with oxide fraction, impact speed v (m/s). */
   addInflow(x, z, vol, T, ox, v) {
+    if (!(vol > 0) || T !== T || ox !== ox) return false;
     const ci = Math.round(x / DX + (NX - 1) / 2), cj = Math.round(z / DX + (NZ - 1) / 2);
-    if (ci < 1 || cj < 1 || ci >= NX - 1 || cj >= NZ - 1) { this.spilled += vol; return false; }
+    if (!(ci >= 1 && cj >= 1) || cj < 1 || ci >= NX - 1 || cj >= NZ - 1) { this.spilled += vol; return false; }
     if (this.time - this.lastInflow > 0.5) { this.pourSeq = (this.pourSeq + 1) & 63; this.origins[this.pourSeq] = [x, z]; }
     this.lastInflow = this.time;
     this.poured += vol;
@@ -289,7 +291,7 @@ export class MoldSim {
       this.d[c] = Vt / (DX * DX);
     }
     // momentum: the falling jet pushes metal radially outward from the impact cell
-    const c0 = cj * NX + ci, push = Math.min(4e-5, vol / dt * 0.12 * Math.min(2.5, v));
+    const c0 = cj * NX + ci, push = Math.min(4e-5, vol / dt * 0.12 * Math.min(2.5, v || 0)) || 0;
     this.fL[c0] += push; this.fR[c0] += push; this.fU[c0] += push; this.fD[c0] += push;
     return true;
   }
@@ -297,10 +299,10 @@ export class MoldSim {
   /** Advance by dt (s). Fluid substeps while anything flows, then cheap thermal steps. */
   advance(dt) {
     let left = dt, n = 0;
-    while (left > 1e-6 && n < 40) {
-      const fluid = this.flowAct > 1e-9 || this.time - this.lastInflow < 0.6;
+    while (left > 1e-6 && n < (this.maxSteps || 60)) {
+      const fluid = this.flowAct > 1e-8 || this.time - this.lastInflow < 0.6;
       const h = Math.min(left, fluid ? 0.003 : 0.04);
-      if (fluid) { if (n >= 14) break; this.fluidStep(h); }
+      if (fluid) { if (n >= (this.maxFluid || 24)) break; this.fluidStep(h); }
       this.thermalStep(h);
       this.time += h; left -= h; n++;
     }
@@ -320,18 +322,21 @@ export class MoldSim {
       for (let i = 0; i < NX; i++) {
         const c = j * NX + i, di = d[c];
         if (di < 2e-6) { fL[c] = fR[c] = fU[c] = fD[c] = 0; continue; }
-        let mob = 1 - fs[c] / 0.3; mob = mob > 0 ? mob * mob : 0;
+        // only the liquid fraction moves (it drains off its own solid skeleton / frozen skin)
+        const fl = 1 - fs[c], dl = di * fl;
+        let mob = (fl - 0.2) / 0.5; mob = mob <= 0 ? 0 : mob >= 1 ? 1 : mob * mob * (3 - 2 * mob);
         mob *= p.muRef / (p.muRef + 0.004 * Math.max(0, p.Tl + 120 - T[c])); // Arrhenius-ish stiffening
         if (mob <= 0) { fL[c] = fR[c] = fU[c] = fD[c] = 0; continue; }
         const s = b[c] + di;
         let l = 0, r = 0, u = 0, w = 0;
-        if (i > 0) { const n = c - 1; l = fL[c] * damp + kG * (s - b[n] - d[n]) * mob; if (l < 0 || (d[n] < 2e-6 && di < hFront)) l = 0; } else l = di > 0.0004 ? kG * di * 2 : 0;
-        if (i < NX - 1) { const n = c + 1; r = fR[c] * damp + kG * (s - b[n] - d[n]) * mob; if (r < 0 || (d[n] < 2e-6 && di < hFront)) r = 0; } else r = di > 0.0004 ? kG * di * 2 : 0;
-        if (j > 0) { const n = c - NX; u = fU[c] * damp + kG * (s - b[n] - d[n]) * mob; if (u < 0 || (d[n] < 2e-6 && di < hFront)) u = 0; } else u = di > 0.0004 ? kG * di * 2 : 0;
-        if (j < NZ - 1) { const n = c + NX; w = fD[c] * damp + kG * (s - b[n] - d[n]) * mob; if (w < 0 || (d[n] < 2e-6 && di < hFront)) w = 0; } else w = di > 0.0004 ? kG * di * 2 : 0;
-        const sum = l + r + u + w;
+        if (i > 0) { const n = c - 1; l = fL[c] * damp + kG * (s - b[n] - d[n]) * mob; if (l < 0 || (d[n] < 2e-6 && dl < hFront)) l = 0; } else l = di > 0.0004 ? kG * di * 2 : 0;
+        if (i < NX - 1) { const n = c + 1; r = fR[c] * damp + kG * (s - b[n] - d[n]) * mob; if (r < 0 || (d[n] < 2e-6 && dl < hFront)) r = 0; } else r = di > 0.0004 ? kG * di * 2 : 0;
+        if (j > 0) { const n = c - NX; u = fU[c] * damp + kG * (s - b[n] - d[n]) * mob; if (u < 0 || (d[n] < 2e-6 && dl < hFront)) u = 0; } else u = di > 0.0004 ? kG * di * 2 : 0;
+        if (j < NZ - 1) { const n = c + NX; w = fD[c] * damp + kG * (s - b[n] - d[n]) * mob; if (w < 0 || (d[n] < 2e-6 && dl < hFront)) w = 0; } else w = di > 0.0004 ? kG * di * 2 : 0;
+        let sum = l + r + u + w;
+        if (!(sum < 1)) { l = r = u = w = sum = 0; } // NaN / runaway guard
         if (sum > 0) {
-          const K = Math.min(1, di * area / (sum * dt));
+          const K = Math.min(1, dl * area / (sum * dt));
           l *= K; r *= K; u *= K; w *= K; act += sum * K;
         }
         fL[c] = l; fR[c] = r; fU[c] = u; fD[c] = w;
@@ -341,20 +346,21 @@ export class MoldSim {
     if (act < 1e-10) return;
     // 2) gather: volume, enthalpy, oxide; detect cold shuts; boundary drains = spill
     const { H, ox, Vn, En, On, fid, def, tWet } = this;
-    const Tlim = p.Tl + 20;
+    const Tlim = p.Tl + 20, recent = this.time - this.lastInflow < 1.5; // fronts meet while metal is still arriving
     for (let j = 0; j < NZ; j++) {
       for (let i = 0; i < NX; i++) {
         const c = j * NX + i;
         const V = d[c] * area;
         const out = (fL[c] + fR[c] + fU[c] + fD[c]) * dt;
         const keep = V - out;
-        let vol = keep, E = H[c] * keep, O = ox[c] * keep;
+        const Hl = this.Hl, Hc = H[c] > Hl ? H[c] : Hl;
+        let vol = keep, E = H[c] * V - Hc * out, O = ox[c] * keep;
         let bestIn = 0, bestFid = -1;
         const add = (n, q) => {
           if (q <= 0) return;
-          const qv = q * dt; vol += qv; E += H[n] * qv; O += ox[n] * qv;
+          const qv = q * dt; vol += qv; E += (H[n] > Hl ? H[n] : Hl) * qv; O += ox[n] * qv;
           if (qv > bestIn) { bestIn = qv; bestFid = n; }
-          if (V > 1e-9 && fid[n] !== fid[c] && fs[c] > 0.08 && T[n] < Tlim && qv > area * 0.00005) def[c] |= COLD;
+          if (V > 1e-9 && recent && fid[n] !== fid[c] && fs[c] > 0.08 && T[n] < Tlim && qv > area * 0.00005) def[c] |= COLD;
         };
         if (i > 0) add(c - 1, fR[c - 1]);
         if (i < NX - 1) add(c + 1, fL[c + 1]);
@@ -364,9 +370,9 @@ export class MoldSim {
           const lost = (i === 0 ? fL[c] : 0) + (i === NX - 1 ? fR[c] : 0) + (j === 0 ? fU[c] : 0) + (j === NZ - 1 ? fD[c] : 0);
           if (lost > 0) { this.spilled += lost * dt; if (Math.random() < lost * 4000 * dt) this.events.push({ type: 'drip', c }); }
         }
-        Vn[c] = Math.max(0, vol);
-        En[c] = vol > 1e-12 ? E / vol : H[c];
-        On[c] = vol > 1e-12 ? O / vol : 0;
+        Vn[c] = vol > 0 ? vol : 0;                       // also maps NaN → 0
+        En[c] = vol > 1e-12 && E === E ? E / vol : H[c];
+        On[c] = vol > 1e-12 && O === O ? O / vol : 0;
         if (V < 1e-12 && vol > 1e-12 && bestFid >= 0) {
           // newly wetted: inherit front id; sector by direction from this pour's origin
           const base = fid[bestFid] >> 2, o = this.origins[base];
@@ -382,6 +388,7 @@ export class MoldSim {
     }
     for (let c = 0; c < this.N; c++) {
       d[c] = Vn[c] / area; H[c] = En[c]; ox[c] = On[c];
+      if (Vn[c] > 0) { const Tn = this.TofH(En[c]); fs[c] = this._fs; T[c] = Tn; } // mixing changes phase without volume change
     }
   }
 
@@ -389,34 +396,40 @@ export class MoldSim {
     const { b, d, H, T, fs, Tm, TmPeak, ox, def, p, mold } = this;
     const area = DX * DX;
     const tmp = this.tmp;
-    // lateral conduction in the melt (k_liq ×3 for convection), clamped diffusion number
-    const kLat = p.k * 3;
+    // lateral conduction in the melt (k_liq ×3 for convection). Face area = th·DX, gradient ΔT/DX → q = k·th·ΔT·dt.
+    // Pairwise limit (≤ 20 % of the smaller cell's equalisation energy) keeps big thermal steps stable and conservative.
+    const kLat = p.k * 3, cA = p.rho * DX * DX * p.cs * 0.2;
     for (let c = 0; c < this.N; c++) tmp[c] = 0;
     for (let j = 0; j < NZ; j++) for (let i = 0; i < NX; i++) {
       const c = j * NX + i; if (d[c] < 5e-5) continue;
-      if (i < NX - 1 && d[c + 1] >= 5e-5) {
-        const n = c + 1, th = Math.min(d[c], d[n]);
-        const q = kLat * th * (T[c] - T[n]) * dt / DX; // J per metre of edge → per cell
-        tmp[c] -= q; tmp[n] += q;
-      }
-      if (j < NZ - 1 && d[c + NX] >= 5e-5) {
-        const n = c + NX, th = Math.min(d[c], d[n]);
-        const q = kLat * th * (T[c] - T[n]) * dt / DX;
+      for (let e = 0; e < 2; e++) {
+        const n = e ? c + NX : c + 1;
+        if (e ? j >= NZ - 1 : i >= NX - 1) continue;
+        if (d[n] < 5e-5) continue;
+        const th = Math.min(d[c], d[n]), dT = T[c] - T[n];
+        let q = kLat * th * dT * dt;
+        const lim = cA * th * Math.abs(dT);
+        if (q > lim) q = lim; else if (q < -lim) q = -lim;
         tmp[c] -= q; tmp[n] += q;
       }
     }
-    const h = mold.h, Cm = mold.Cm, eps = p.eps;
+    const h = mold.h, Cm = mold.Cm, eps = p.eps, eM = mold.e || 12000, Tb = this.Tb, Es = this.Es, tW = this.tWet, now = this.time;
+    const kC = 2 / Math.sqrt(Math.PI);
     const lossK = 1 - Math.exp(-25 * dt / Cm);
     const Tl = p.Tl;
     for (let j = 0; j < NZ; j++) for (let i = 0; i < NX; i++) {
       const c = j * NX + i;
       const dc = d[c];
+      // mold surface: semi-infinite solid → effective heated capacity e·2√(t/π) (Carslaw & Jaeger)
+      const tc = tW[c] >= 0 ? now - tW[c] : 1e9;
+      let Cs = eM * kC * Math.sqrt(tc + 0.01); if (Cs >= Cm) { Cs = Cm; if (Es[c] !== 0) { Tb[c] += Es[c] / Cm; Es[c] = 0; } }
+      Tm[c] = Tb[c] + Es[c] / Cs;
       if (dc >= 2e-6) {
+        // mold can't be hotter than the metal touching it (bounded semi-infinite surface)
+        if (Tm[c] > T[c] && Es[c] > 0) { Es[c] = Math.max(0, (T[c] - Tb[c]) * Cs); Tm[c] = Tb[c] + Es[c] / Cs; }
         const ma = p.rho * dc; // kg/m²
         // lateral conduction (clamped to 25 % of the cell's sensible content)
         let dH = tmp[c] / area / ma;
-        const lim = 0.25 * p.cs * Math.abs(T[c] - TA) + 1;
-        if (dH > lim) dH = lim; else if (dH < -lim) dH = -lim;
         // metal → mold through floor + submerged walls
         let wall = 0;
         if (i > 0) wall += Math.min(Math.max(b[c - 1] - b[c], 0), dc);
@@ -429,36 +442,34 @@ export class MoldSim {
         const hEff = h * (fs[c] > 0.6 ? 0.35 : 1);
         let Q = hEff * Arel * dT * dt;
         const cEff = p.cs * (fs[c] > 0.001 && fs[c] < 0.999 ? 25 : 1);
-        const Ceq = 1 / (1 / (ma * cEff) + 1 / (Cm * Arel));
+        const Ceq = 1 / (1 / (ma * cEff) + 1 / (Cs * Arel));
         const Qmax = 0.7 * Math.abs(dT) * Ceq;
         if (Q > Qmax) Q = Qmax; else if (Q < -Qmax) Q = -Qmax;
         const TK = T[c] + 273.15;
         const qTop = (eps * (0.5 + ox[c]) * SIGMA * (TK * TK * TK * TK - 293.15 ** 4) + 15 * (T[c] - TA)) * dt;
         dH += -(Q + qTop) / ma;
         H[c] += dH;
-        Tm[c] += Q / Cm;
+        Es[c] += Q / Arel; if (Es[c] > (T[c] - Tb[c]) * Cs) Es[c] = Math.max(0, (T[c] - Tb[c]) * Cs); Tm[c] = Tb[c] + Es[c] / Cs;
         // H -> T, fs
         const fs0 = fs[c];
         T[c] = this.TofH(H[c]);
         const f1 = this._fs;
         fs[c] = f1;
+        // solidification shrinkage β = (ρs − ρl)/ρs, reversible on remelt (cast iron β < 0: graphite expansion)
+        d[c] -= p.beta * (f1 - fs0) * dc;
         if (f1 > fs0) {
-          // solidification shrinkage: β = (ρs − ρl)/ρs  (cast iron β < 0: graphite expansion)
-          d[c] -= p.beta * (f1 - fs0) * dc;
           if (fs0 < 0.9 && f1 >= 0.9) {
+            const first = this.tSolid[c] === 0;            // defects nucleate once per cell, not on every remelt
             this.tSolid[c] = this.time;
-            if (this.cav[c] || dc > 0.0008) {
-              if (Math.random() < this.gas * 0.22 + (Tm[c] < 100 ? this.damp * 0.06 : 0)) { def[c] |= PORE; d[c] -= 0.0004 * Math.random(); }
-              if (ox[c] > 0.28) def[c] |= INCL;
+            if (first && (this.cav[c] || dc > 0.0008)) {
+              if (Math.random() < this.gas * 0.07 + (Tm[c] < 100 ? this.damp * 0.012 : 0)) { def[c] |= PORE; d[c] -= 0.0004 * Math.random(); }
+              if (ox[c] > 0.15 && Math.random() < (ox[c] - 0.15) * 0.5) def[c] |= INCL;
             }
           }
         }
-        // free-surface oxide skin grows on hot liquid (Al especially)
-        if (f1 < 0.5) ox[c] = Math.min(1, ox[c] + p.skinRate * dt);
-        if (T[c] > Tl + 400) ox[c] = Math.min(1, ox[c]);
       } else if (dc > 0) { d[c] = 0; }
       // mold shell → ambient
-      Tm[c] -= (Tm[c] - TA) * lossK;
+      Tb[c] -= (Tb[c] - TA) * lossK; Es[c] *= 1 - lossK; Tm[c] = Tb[c] + Es[c] / Cs;
       if (Tm[c] > TmPeak[c]) TmPeak[c] = Tm[c];
     }
     this._moldDiffAcc = (this._moldDiffAcc || 0) + dt;
@@ -466,7 +477,7 @@ export class MoldSim {
   }
 
   diffuseMold(dt) {
-    const { Tm, tmp, mold } = this;
+    const { Tb: Tm, tmp, mold } = this;
     // κ = k·t/(C_m)·dt/dx², clamped (unconditionally stable lateral spreading)
     const kap = Math.min(0.2, mold.k * 0.03 / mold.Cm * dt / (DX * DX));
     tmp.set(Tm);

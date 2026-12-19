@@ -143,6 +143,7 @@ export class DrossField {
 
 // ------------------------------------------------------------------------- stream
 const RAD = 10;
+const _tx = new THREE.Vector3(), _ax = new THREE.Vector3(), _bx = new THREE.Vector3(), _Z = new THREE.Vector3(0, 0, 1);
 export class PourStream {
   constructor(material, cap = 120) {
     this.cap = cap;
@@ -175,11 +176,12 @@ export class PourStream {
 
   clear() { this.alive.fill(0); this.count = 0; this.geo.setDrawRange(0, 0); }
 
-  emit(px, py, pz, vx, vy, vz, Q, T, ox, dm) {
+  /** age: time already elapsed since emission within this frame (pre-integrated). */
+  emit(px, py, pz, vx, vy, vz, Q, T, ox, dm, age = 0) {
     const i = this.head; this.head = (this.head + 1) % this.cap;
-    this.p[i * 3] = px; this.p[i * 3 + 1] = py; this.p[i * 3 + 2] = pz;
-    this.v[i * 3] = vx; this.v[i * 3 + 1] = vy; this.v[i * 3 + 2] = vz;
-    this.Q[i] = Q; this.T[i] = T; this.ox[i] = ox; this.age[i] = 0; this.alive[i] = 1;
+    this.p[i * 3] = px + vx * age; this.p[i * 3 + 1] = py + vy * age - 0.5 * G * age * age; this.p[i * 3 + 2] = pz + vz * age;
+    this.v[i * 3] = vx; this.v[i * 3 + 1] = vy - G * age; this.v[i * 3 + 2] = vz;
+    this.Q[i] = Q; this.T[i] = T; this.ox[i] = ox; this.age[i] = age; this.alive[i] = 1;
     this.seq += dm; this.m[i] = this.seq;
   }
 
@@ -205,7 +207,7 @@ export class PourStream {
     const P = this.pos, N = this.nor, S = this.st, C = this.nc, ord = this.order;
     let rings = 0, qSum = 0;
     this.mid.set(0, 0, 0);
-    const tx = new THREE.Vector3(), ax = new THREE.Vector3(), bx = new THREE.Vector3(), Z = new THREE.Vector3(0, 0, 1);
+    const tx = _tx, ax = _ax, bx = _bx, Z = _Z;
     for (let r = 0; r < n; r++) {
       const i = ord[r];
       const ip = ord[Math.max(0, r - 1)], inx = ord[Math.min(n - 1, r + 1)];
@@ -229,7 +231,8 @@ export class PourStream {
       for (let s = 0; s < RAD; s++) {
         const a = s / RAD * Math.PI * 2, ca = Math.cos(a), sa = Math.sin(a);
         const v = base + s;
-        const nx = ax.x * ca * rb / Math.max(rad, 1e-5) + bx.x * sa, ny = ax.y * ca + bx.y * sa, nz = ax.z * ca + bx.z * sa * ra / Math.max(rad, 1e-5);
+        const ia = 1 / Math.max(ra, 1e-5), ib = 1 / Math.max(rb, 1e-5);
+        const nx = ax.x * ca * ia + bx.x * sa * ib, ny = ax.y * ca * ia + bx.y * sa * ib, nz = ax.z * ca * ia + bx.z * sa * ib;
         P[v * 3] = this.p[i * 3] + (ax.x * ca * ra + bx.x * sa * rb);
         P[v * 3 + 1] = this.p[i * 3 + 1] + (ax.y * ca * ra + bx.y * sa * rb);
         P[v * 3 + 2] = this.p[i * 3 + 2] + (ax.z * ca * ra + bx.z * sa * rb);
