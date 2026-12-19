@@ -88,7 +88,7 @@ function meshTex() {
   // diamond wire mesh with alpha for a see-through office bin
   return canvasTex(256, 256, (g, w, h) => {
     g.clearRect(0, 0, w, h);
-    g.strokeStyle = '#fff'; g.lineWidth = 5;
+    g.strokeStyle = '#fff'; g.lineWidth = 7;
     const s = 32;
     for (let i = -h; i < w + h; i += s) {
       g.beginPath(); g.moveTo(i, 0); g.lineTo(i + h, h); g.stroke();
@@ -126,7 +126,7 @@ export class World {
   }
 
   addBox(mesh, tag = 'box') {
-    mesh.updateMatrixWorld(true);
+    mesh.updateWorldMatrix(true, false);
     const bb = new THREE.Box3().setFromObject(mesh);
     this.boxes.push({ min: bb.min.clone(), max: bb.max.clone(), tag });
   }
@@ -203,10 +203,67 @@ export class World {
     this.panelMat = panelMat;
 
     this._buildDesk();
+    this._buildAtmosphere(panelMat);
     this._buildShelves();
     this._buildScanner();
     this._buildFan();
     this.binTemplates = { mesh: this._makeMeshBinMaterials() };
+  }
+
+  // Fake volumetric light shafts + floating dust that drifts with the fan's wind.
+  _buildAtmosphere() {
+    const S = this.scene;
+    const shaftTex = canvasTex(64, 256, (g, w, h) => {
+      const gr = g.createLinearGradient(0, 0, 0, h);
+      gr.addColorStop(0, 'rgba(255,255,255,0.9)');
+      gr.addColorStop(1, 'rgba(255,255,255,0)');
+      g.fillStyle = gr; g.fillRect(0, 0, w, h);
+      const gx = g.createLinearGradient(0, 0, w, 0);
+      gx.addColorStop(0, 'rgba(0,0,0,1)'); gx.addColorStop(0.5, 'rgba(0,0,0,0)'); gx.addColorStop(1, 'rgba(0,0,0,1)');
+      g.globalCompositeOperation = 'destination-out';
+      g.fillStyle = gx; g.fillRect(0, 0, w, h);
+    });
+    shaftTex.wrapS = shaftTex.wrapT = THREE.ClampToEdgeWrapping;
+    const shaftMat = new THREE.MeshBasicMaterial({ map: shaftTex, color: 0xcfe0ff, transparent: true, opacity: 0.07, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, fog: false });
+    for (let z = -8; z <= -2; z += 3) for (const x of [-1.6, 1.6]) {
+      const cone = new THREE.Mesh(new THREE.CylinderGeometry(0.5, 1.3, 3.1, 20, 1, true), shaftMat);
+      cone.position.set(x, 1.6, z);
+      S.add(cone);
+    }
+    // dust motes
+    const N = this.quality.shelfBooks > 1000 ? 420 : 220;
+    const g = new THREE.BufferGeometry();
+    const pos = new Float32Array(N * 3);
+    const rng = mulberry32(21);
+    for (let i = 0; i < N; i++) {
+      pos[i * 3] = (rng() - 0.5) * 4.5; pos[i * 3 + 1] = 0.2 + rng() * 2.7; pos[i * 3 + 2] = -7 + rng() * 7.2;
+    }
+    g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+    const dot = canvasTex(32, 32, (c, w, h) => {
+      const gr = c.createRadialGradient(16, 16, 0, 16, 16, 16);
+      gr.addColorStop(0, 'rgba(255,255,255,1)'); gr.addColorStop(1, 'rgba(255,255,255,0)');
+      c.fillStyle = gr; c.fillRect(0, 0, w, h);
+    });
+    const m = new THREE.PointsMaterial({ map: dot, size: 0.012, color: 0xfff4e0, transparent: true, opacity: 0.55, depthWrite: false, blending: THREE.AdditiveBlending });
+    this.dust = new THREE.Points(g, m);
+    this.dust.frustumCulled = false;
+    this.dustSeed = new Float32Array(N).map(() => rng() * 100);
+    S.add(this.dust);
+  }
+
+  _updateDust(dt, t) {
+    const a = this.dust.geometry.attributes.position;
+    const arr = a.array, n = a.count;
+    const wx = (this.windX || 0) * 0.55;
+    for (let i = 0; i < n; i++) {
+      const sd = this.dustSeed[i];
+      arr[i * 3] += (Math.sin(t * 0.3 + sd) * 0.02 + wx) * dt;
+      arr[i * 3 + 1] += Math.sin(t * 0.21 + sd * 1.7) * 0.012 * dt;
+      arr[i * 3 + 2] += Math.cos(t * 0.17 + sd) * 0.015 * dt;
+      if (arr[i * 3] > 2.25) arr[i * 3] -= 4.5;
+      if (arr[i * 3] < -2.25) arr[i * 3] += 4.5;
+    }
+    a.needsUpdate = true;
   }
 
   _buildDesk() {
@@ -227,7 +284,7 @@ export class World {
 
     // book stack (left). Its height shrinks as the job progresses.
     this.bookStack = new THREE.Group();
-    this.bookStack.position.set(-0.55, DESK_Y, -0.3);
+    this.bookStack.position.set(-0.58, DESK_Y, -0.05);
     this.bookStack.rotation.y = 0.25;
     S.add(this.bookStack);
 
@@ -245,7 +302,7 @@ export class World {
     handset.position.set(0, 0.115, -0.02);
     handset.traverse((o) => { if (o.isMesh) o.castShadow = true; });
     phone.add(handset);
-    phone.position.set(0.5, DESK_Y, -0.3); phone.rotation.y = -0.5;
+    phone.position.set(0.52, DESK_Y, -0.32); phone.rotation.y = -0.5; phone.scale.setScalar(0.85);
     S.add(phone);
     this.phone = phone; this.handset = handset;
     this.addBox(base);
@@ -273,7 +330,8 @@ export class World {
     led.position.set(0.12, 0.1, 0.066); shred.add(led);
     const label = new THREE.Mesh(new THREE.PlaneGeometry(0.12, 0.03), new THREE.MeshBasicMaterial({ map: canvasTex(256, 64, (g, w, h) => { g.fillStyle = '#1a1b1e'; g.fillRect(0, 0, w, h); g.fillStyle = '#d9a400'; g.font = '700 40px Oswald, Impact'; g.fillText('SHRED-O-MATIC', 6, 46); }) }));
     label.position.set(-0.05, 0.07, 0.066); shred.add(label);
-    shred.position.set(-0.3, DESK_Y, -0.12);
+    shred.position.set(-0.34, DESK_Y, -0.3);
+    shred.rotation.y = 0.25;
     S.add(shred);
     this.shredder = shred; this.shredLed = led;
     this.addBox(body);
@@ -414,7 +472,7 @@ export class World {
   _makeMeshBinMaterials() {
     const mt = meshTex();
     return {
-      wire: new THREE.MeshStandardMaterial({ color: 0x2a2d31, metalness: 0.85, roughness: 0.35, alphaMap: mt, alphaTest: 0.5, transparent: false, side: THREE.DoubleSide }),
+      wire: new THREE.MeshStandardMaterial({ color: 0x2a2d31, metalness: 0.85, roughness: 0.35, alphaMap: mt, alphaTest: 0.04, alphaToCoverage: true, transparent: false, side: THREE.DoubleSide }),
       rim: new THREE.MeshStandardMaterial({ color: 0x9aa1a8, metalness: 1, roughness: 0.25 }),
       bottom: new THREE.MeshStandardMaterial({ color: 0x24272b, metalness: 0.7, roughness: 0.5 }),
       gold: new THREE.MeshStandardMaterial({ color: 0xd4a017, metalness: 1, roughness: 0.2, emissive: 0x3a2a00 }),
@@ -468,6 +526,7 @@ export class World {
       b.position.z -= dt * 0.25;
       if (b.position.z < 0.65) b.position.z += 3.3;
     }
+    this._updateDust(dt, t);
     // panel flicker, very occasionally
     this.panelMat.emissiveIntensity = Math.random() < 0.004 ? 0.6 : 2.2;
     if (this.fan.visible) {

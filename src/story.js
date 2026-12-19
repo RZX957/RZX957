@@ -98,7 +98,7 @@ export function jobDef(index) {
   }
   const n = index - CAMPAIGN.length + 1; // overtime shift number
   const rng = mulberry32(index * 7717 + 3);
-  const books = Math.min(10 + Math.ceil(n * 1.5), 40);
+  const books = Math.min(10 + n, 20); // shifts stay short enough to finish in one sitting
   const genre = pick(rng, GENRES);
   const lines = [
     pick(rng, OPENERS),

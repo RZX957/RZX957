@@ -17,7 +17,8 @@ const SHEET_POS = new THREE.Vector3(0, -0.03, -0.4);
 const SHEET_ROT = new THREE.Euler(-0.1, 0, 0);
 const PITCH = 36 * Math.PI / 180;
 
-function vibrate(p) { try { if (navigator.vibrate) navigator.vibrate(p); } catch (_) {} }
+let hapticsOn = true;
+function vibrate(p) { if (!hapticsOn) return; try { if (navigator.vibrate) navigator.vibrate(p); } catch (_) {} }
 
 export class Game {
   constructor(ctx) {
@@ -41,6 +42,7 @@ export class Game {
     this.baseLook = new THREE.Vector3(0, 0.62, -3);
     this.basePos = new THREE.Vector3(0, 1.24, 0.58);
     this.sheetPos = SHEET_POS.clone();
+    this.hands.sheetPos = this.sheetPos;
     this.tmp = new THREE.Vector3();
     this.tmp2 = new THREE.Vector3();
     this.time = 0;
@@ -53,7 +55,7 @@ export class Game {
 
   // ------------------------------------------------------------ persistence
   load() {
-    const d = { job: 0, cash: 0, totalBooks: 0, totalPages: 0, bestStreak: 0, introSeen: false, sound: true, sens: 1, throws: 0, swishes: 0, endingSeen: false };
+    const d = { job: 0, cash: 0, totalBooks: 0, totalPages: 0, bestStreak: 0, introSeen: false, sound: true, music: true, haptics: true, gfx: 'auto', sens: 1, throws: 0, swishes: 0, endingSeen: false };
     try { return { ...d, ...JSON.parse(localStorage.getItem(SAVE_KEY) || '{}') }; } catch (_) { return d; }
   }
   persist() { try { localStorage.setItem(SAVE_KEY, JSON.stringify(this.save)); } catch (_) {} }
@@ -241,7 +243,7 @@ export class Game {
     if (Math.floor(prev * 8) !== Math.floor(t * 8)) vibrate(6);
     // move the ball toward the middle of the hands, slight shake
     const m = this.sheet.mesh;
-    m.position.set((Math.random() - 0.5) * 0.002 * (1 - t), -smoothstep(0.5, 1, t) * 0.04, smoothstep(0.3, 1, t) * 0.04);
+    m.position.set((Math.random() - 0.5) * 0.002 * (1 - t), smoothstep(0.5, 1, t) * 0.01, smoothstep(0.3, 1, t) * 0.04);
     m.rotation.z = Math.sin(t * 9) * 0.15 * t;
     if (t >= 1) this._completeCrumple();
   }
@@ -261,7 +263,7 @@ export class Game {
       sheet, t: 0,
       from: m.position.clone(), fromQ: m.quaternion.clone(),
       to: slot.clone().add(new THREE.Vector3(0, PAGE_H / 2 + 0.01, 0)),
-      toQ: new THREE.Quaternion().setFromEuler(new THREE.Euler(-0.15, 0, 0)),
+      toQ: new THREE.Quaternion().setFromEuler(new THREE.Euler(-0.15, sh.rotation.y, 0, 'YXZ')),
       strips: null, feed: 0, slot,
     };
     this.shredJob = job;
@@ -283,10 +285,14 @@ export class Game {
     } else {
       if (!j.strips) {
         j.strips = makeShredStrips(j.sheet, 14);
+        j.group = new THREE.Group();
+        j.group.position.set(sh.position.x, DESK_Y, sh.position.z);
+        j.group.rotation.y = sh.rotation.y;
+        this.scene.add(j.group);
         for (const s of j.strips) {
           s.rotation.x = -Math.PI / 2;
-          s.position.set(sh.position.x + s.position.x, DESK_Y + 0.004, sh.position.z - PAGE_H / 2);
-          this.scene.add(s);
+          s.position.set(s.position.x, 0.004, -PAGE_H / 2);
+          j.group.add(s);
         }
         sfx.shred(1.0);
         this.hands.setMode('rest');
@@ -299,7 +305,7 @@ export class Game {
       this.world.shredLed.material.emissive.setHex(0xff3322);
       // strips exit the front of the shredder and curl onto the desk
       for (const s of j.strips) {
-        s.position.z = sh.position.z + 0.065 - PAGE_H / 2 + j.feed;
+        s.position.z = 0.065 - PAGE_H / 2 + j.feed;
         curlStrip(s, 0.5 + j.feed * 3, this.time);
       }
       if (j.feed >= PAGE_H + 0.02) {
@@ -346,8 +352,11 @@ export class Game {
       this.scene.attach(m);
       const pos = this.hands.getBallWorldPosition(new THREE.Vector3());
       m.position.copy(pos);
-      const ball = new Ball(pos, dir.clone().multiplyScalar(speed), { x: -10 - Math.random() * 8, y: spinY, z: (Math.random() - 0.5) * 8 });
-      ball.userData.seed = Math.random() * 100;
+      const spin = { x: -10 - Math.random() * 8, y: spinY, z: (Math.random() - 0.5) * 8 };
+      const seed = Math.random() * 100;
+      const vel = this._aimAssist(pos, speed, yaw, spin, seed);
+      const ball = new Ball(pos, vel, spin);
+      ball.userData.seed = seed;
       this.physics.add(ball);
       const rec = { ball, mesh: m, sheet, born: this.time, throwPos: pos.clone() };
       this.balls.push(rec);
@@ -356,9 +365,46 @@ export class Game {
       sfx.whoosh(speed);
       vibrate(14);
       this.shake = Math.max(this.shake, 0.004);
-      while (this.balls.length > MAX_BALLS) this._removeBall(this.balls.shift());
+      while (this.balls.length > MAX_BALLS) {
+        const i = this.balls.findIndex((r) => r.ball.state !== 'flying');
+        if (i < 0) break;
+        this._removeBall(this.balls.splice(i, 1)[0]);
+      }
       setTimeout(() => { if (this.phase === 'throwing') this.spawnPage(); }, 220);
     });
+  }
+
+  // Gentle aim assist: if the predicted arc (same drag/wind/spin/flutter as the real
+  // ball) passes close to a bin, pull it part of the way in. Strong early, subtle later.
+  _aimAssist(pos, speed, yaw, spin, seed) {
+    const job = this.job ? this.job.index : 0;
+    const strength = job < 3 ? 0.6 : job < 10 ? 0.45 : 0.3;
+    const radius = job < 3 ? 0.32 : 0.24;
+    const velFor = (sp, yw) => ({ x: Math.sin(yw) * Math.cos(PITCH) * sp, y: Math.sin(PITCH) * sp, z: -Math.cos(yw) * Math.cos(PITCH) * sp });
+    let best = null;
+    for (const bin of this.world.bins) {
+      const b = new Ball(pos, velFor(speed, yaw), { ...spin });
+      b.userData.seed = seed;
+      const h = 1 / 120;
+      for (let t = 0; t < 4; t += h) {
+        this.physics.integrate(b, h);
+        if (b.v.y < 0 && b.p.y <= bin.h) {
+          let bx = bin.x;
+          if (bin.vx) bx = Math.max(bin.minX, Math.min(bin.maxX, bin.x + bin.vx * t));
+          const mx = b.p.x - bx, mz = b.p.z - bin.z;
+          const miss = Math.hypot(mx, mz);
+          if (miss < radius && (!best || miss < best.miss)) best = { bin, mx, mz, miss, bx };
+          break;
+        }
+      }
+    }
+    if (!best) return velFor(speed, yaw);
+    // split the miss into along-throw and lateral (right = +) parts
+    const fx = Math.sin(yaw), fz = -Math.cos(yaw);
+    const along = best.mx * fx + best.mz * fz;
+    const lateral = best.mx * -fz + best.mz * fx;
+    const dist = Math.hypot(best.bx - pos.x, best.bin.z - pos.z);
+    return velFor(speed - (along / 0.55) * strength, yaw - Math.atan2(lateral, dist) * strength);
   }
 
   // Find the yaw whose landing point projects onto the swipe direction on screen.
@@ -366,17 +412,23 @@ export class Game {
     const len = Math.hypot(g.ax, g.ay);
     if (len < 4) return 0;
     const target = Math.atan2(g.ax, -g.ay);
-    const D = Math.max(1.2, speed * 0.57 - 0.2);
-    const start = this.hands.getBallWorldPosition(new THREE.Vector3());
-    // origin: a point straight ahead of the hand, so a vertical swipe throws straight
-    const s0 = this._screen(new THREE.Vector3(start.x, 0.4, start.z - 0.5));
+    const D = Math.max(1.2, speed * 0.55 - 0.2);
+    // Fixed reference camera (ignores look-follow/shake) so the mapping never drifts.
+    const ref = this._refCam || (this._refCam = new THREE.PerspectiveCamera());
+    ref.fov = this.baseFov || this.camera.fov; ref.aspect = this.camera.aspect;
+    ref.near = 0.03; ref.far = 40;
+    ref.position.copy(this.basePos); ref.lookAt(this.baseLook);
+    ref.updateProjectionMatrix(); ref.updateMatrixWorld(true);
+    const z0 = 0.05;
+    const proj = (x, z) => { const p = this.tmp2.set(x, 0.4, z).project(ref); return { x: p.x * ref.aspect, y: p.y }; };
     let best = 0, bestErr = 1e9;
-    for (let i = -45; i <= 45; i++) {
-      const yaw = i * Math.PI / 180;
-      const p = this.tmp2.set(start.x + Math.sin(yaw) * D, 0.4, start.z - Math.cos(yaw) * D);
-      const sp = this._screen(p);
-      const a = Math.atan2(sp.x - s0.x, -(sp.y - s0.y));
-      const err = Math.abs(a - target);
+    for (let i = -450; i <= 450; i += 5) {
+      const yaw = i * Math.PI / 1800;
+      // two points on a ray through the camera's vertical plane: yaw 0 projects straight up
+      const a = proj(Math.sin(yaw) * D * 0.35, z0 - Math.cos(yaw) * D * 0.35);
+      const b = proj(Math.sin(yaw) * D, z0 - Math.cos(yaw) * D);
+      const ang = Math.atan2(b.x - a.x, b.y - a.y);
+      const err = Math.abs(ang - target);
       if (err < bestErr) { bestErr = err; best = yaw; }
     }
     return best;
@@ -451,6 +503,8 @@ export class Game {
     this.shake = Math.max(this.shake, kind === 'swish' ? 0.01 : 0.005);
     this._confetti(bin, kind === 'swish' ? 26 : 12, bin.kind === 'gold');
     ui.setStreak(this.streak, mult);
+    sfx.setIntensity?.(this.streak);
+    this.trail.material.color.setHex(this.streak >= 5 ? 0xffa040 : 0xffffff);
     this.pagesDone++;
     this._afterPageDisposed();
   }
@@ -465,6 +519,8 @@ export class Game {
     }
     sfx.miss();
     this.streak = 0;
+    sfx.setIntensity?.(0);
+    this.trail.material.color.setHex(0xffffff);
     ui.setStreak(0, 1);
   }
 
@@ -564,6 +620,7 @@ export class Game {
   // ------------------------------------------------------------ frame
   update(rawDt) {
     const realDt = Math.min(rawDt, 0.05);
+    hapticsOn = this.save.haptics !== false;
     // slow-mo
     if (this.slowT > 0) {
       this.slowT -= realDt;
@@ -626,7 +683,11 @@ export class Game {
       const s = this.strips[i];
       s.life -= realDt;
       if (s.life < 0.6) s.mesh.scale.setScalar(Math.max(0.001, s.life / 0.6));
-      if (s.life <= 0) { this.scene.remove(s.mesh); s.mesh.geometry.dispose(); this.strips.splice(i, 1); }
+      if (s.life <= 0) {
+        const parent = s.mesh.parent;
+        s.mesh.removeFromParent(); s.mesh.geometry.dispose(); this.strips.splice(i, 1);
+        if (parent && parent !== this.scene && parent.children.length === 0) parent.removeFromParent();
+      }
     }
     if (this._pendingDispose) {
       for (let i = this._pendingDispose.length - 1; i >= 0; i--) {
