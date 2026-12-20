@@ -4,6 +4,7 @@ import { Hands } from './hands.js';
 import { Input } from './input.js';
 import { Game } from './game.js';
 import { sfx } from './audio.js';
+import { Post, Flares } from './post.js';
 
 const params = new URLSearchParams(location.search);
 const DEBUG = params.has('debug');
@@ -40,6 +41,10 @@ const world = new World(scene, renderer, quality);
 const hands = new Hands(camera);
 const input = new Input(canvas);
 const game = new Game({ renderer, scene, camera, world, hands, input, quality });
+const post = new Post(renderer, scene, camera);
+const flares = new Flares(camera);
+const flareLights = world.basement.flarePoints.map((p) => flares.add(p, 0xffc98a, 1));
+flares.add(new THREE.Vector3(-0.6, 0.95, -7.76), 0x46ffb0, 0.6); // scanner slit
 
 function viewport() {
   const vv = window.visualViewport;
@@ -56,23 +61,22 @@ function resize(force) {
   if (!force && key === lastSize) return;
   lastSize = key;
   renderer.setSize(w, h, false);
+  post.setSize(w, h, dpr);
   const aspect = w / h;
   camera.aspect = aspect;
-  // keep at least ~44deg of horizontal view in portrait so bins stay on screen
-  const minH = 44 * Math.PI / 180;
-  let vfov = 55;
-  const needed = 2 * Math.atan(Math.tan(minH / 2) / aspect) * 180 / Math.PI;
-  if (needed > vfov) vfov = Math.min(80, needed);
-  // very wide/short screens (landscape phones): a tighter vertical FOV makes the
-  // page and bins read larger instead of shrinking into a letterbox
-  if (aspect > 1.9) vfov = Math.max(46, 55 - (aspect - 1.9) * 18);
+  // Field of view: aim for a natural horizontal FOV (default 78deg, adjustable in
+  // settings), derive the vertical FOV from the aspect, and clamp so portrait
+  // doesn't fisheye and ultra-wide doesn't tunnel.
+  const hfov = THREE.MathUtils.degToRad(game.save.fov || 78);
+  let vfov = 2 * Math.atan(Math.tan(hfov / 2) / aspect) * 180 / Math.PI;
+  vfov = Math.max(aspect > 1.9 ? 46 : 52, Math.min(86, vfov));
   game.baseFov = vfov;
   // portrait: pitch down so bins sit above the held page.
   // landscape: the page used to sit dead-centre and hide every bin; hold it low
   // (top of page ~60% down the screen) and pitch the view down so bins read above it.
   // In-between aspects blend the two framings.
   const k = Math.max(0, Math.min(1, (aspect - 0.9) / 0.3));
-  game.baseLook.set(0, -0.3 + 0.45 * k, -3);
+  game.lookY = -0.3 + 0.45 * k;
   game.sheetPos.set(0, -0.1 - 0.1 * k, -0.4 - 0.03 * k);
   camera.fov = vfov;
   camera.updateProjectionMatrix();
@@ -124,6 +128,7 @@ function setDpr(v) {
 function setQuality(m) {
   mode = ['low', 'high', 'auto'].includes(m) ? m : 'auto';
   const dev = deviceDpr();
+  post.setLevel(mode);
   if (mode === 'low') {
     dprCap = Math.min(dev, 1); dprFloor = 0.6;
     setShadows(false);
@@ -207,7 +212,10 @@ function frame(now) {
     renderer.shadowMap.autoUpdate = shadowEvery === 1;
     if (shadowEvery > 1 && frameNo % shadowEvery === 0) renderer.shadowMap.needsUpdate = true;
   }
-  renderer.render(scene, camera);
+  flareLights.forEach((L, i) => { const b = world.basement.bulbs[i]; L.flicker = b && b.k != null ? Math.min(1, b.k) : 1; });
+  flares.update(Math.min(dt, 0.1), post.enabled);
+  renderer.info.autoReset = false; renderer.info.reset();
+  post.render(scene, camera, Math.min(dt, 0.1), game.slowT > 0);
   if (dt < 0.25) perf.tick(Math.min(dt, 0.1));
   updateDebug(dt);
   rafId = requestAnimationFrame(frame);
@@ -259,7 +267,8 @@ fontsReady.then(() => {
 // debug hook for automated testing (+ settings bridge used by ui.js)
 window.__pulp = {
   game, world, hands, camera, renderer, scene, input,
-  setQuality,
+  setQuality, post, flares,
+  applyFov: () => resize(true),
   getQuality: () => ({ mode, dpr, dprCap, shadows: renderer.shadowMap.enabled, shadowEvery, fps: perf.fps }),
 };
 

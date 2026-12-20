@@ -466,3 +466,18 @@ body.short .set-row.col { padding: 4px 0; }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; }
 }
+
+/* ---------- walk joystick ---------- */
+#stick { position: fixed; left: calc(18px + env(safe-area-inset-left)); bottom: calc(18px + env(safe-area-inset-bottom)); z-index: 12; display: flex; align-items: flex-end; gap: 10px; pointer-events: none; transition: opacity .25s; }
+#stick.hidden { opacity: 0; visibility: hidden; }
+#stick .stick-base { pointer-events: auto; position: relative; width: 112px; height: 112px; border-radius: 50%; background: radial-gradient(circle, rgba(255,255,255,0.05) 0 40%, rgba(255,255,255,0.10) 41% 42%, rgba(0,0,0,0.25) 43%); border: 1px solid rgba(255,255,255,0.16); backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px); touch-action: none; }
+#stick .stick-base::after { content: 'WALK'; position: absolute; left: 0; right: 0; bottom: -16px; text-align: center; font: 10px/1 'Special Elite', monospace; letter-spacing: .2em; opacity: .45; }
+#stick .stick-knob { position: absolute; left: 50%; top: 50%; width: 46px; height: 46px; margin: -23px 0 0 -23px; border-radius: 50%; background: radial-gradient(circle at 35% 30%, rgba(255,255,255,0.55), rgba(255,255,255,0.18)); border: 1px solid rgba(255,255,255,0.35); box-shadow: 0 4px 14px rgba(0,0,0,0.5); pointer-events: none; }
+#stick .stick-home { pointer-events: auto; width: 44px; height: 44px; border-radius: 50%; border: 1px solid rgba(255,255,255,0.2); background: rgba(0,0,0,0.35); color: #fff; font-size: 20px; cursor: pointer; backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px); }
+body.short #stick .stick-base { width: 92px; height: 92px; }
+@media (hover: hover) and (pointer: fine) { #stick .stick-base { opacity: .55; } #stick .stick-base:hover { opacity: 1; } }
+#stick { align-items: center; }
+@media (max-width: 640px) {
+  body:has(#stick:not(.hidden)) #hint { bottom: calc(160px + var(--safe-b)); }
+  #stick .stick-base { width: 100px; height: 100px; }
+}

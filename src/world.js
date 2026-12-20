@@ -3,6 +3,7 @@
 import * as THREE from 'three';
 import { RoomEnvironment } from 'three';
 import { mulberry32 } from './rng.js';
+import { buildBasement, concreteMaterial, blockWallMaterial } from './basement.js';
 
 export const DESK_Y = 0.75;
 
@@ -16,56 +17,6 @@ function canvasTex(w, h, draw, repeat = [1, 1], srgb = true) {
   if (srgb) t.colorSpace = THREE.SRGBColorSpace;
   t.anisotropy = 4;
   return t;
-}
-
-function noiseFill(g, w, h, base, amt, rng, speck = 0) {
-  const img = g.createImageData(w, h);
-  for (let i = 0; i < w * h; i++) {
-    const n = (rng() - 0.5) * amt;
-    const s = speck && rng() < speck ? -40 : 0;
-    img.data[i * 4] = base[0] + n + s;
-    img.data[i * 4 + 1] = base[1] + n + s;
-    img.data[i * 4 + 2] = base[2] + n + s;
-    img.data[i * 4 + 3] = 255;
-  }
-  g.putImageData(img, 0, 0);
-}
-
-function concreteTex() {
-  const rng = mulberry32(5);
-  return canvasTex(512, 512, (g, w, h) => {
-    noiseFill(g, w, h, [118, 116, 112], 26, rng, 0.01);
-    // blotches
-    for (let i = 0; i < 70; i++) {
-      const x = rng() * w, y = rng() * h, r = 20 + rng() * 90;
-      const gr = g.createRadialGradient(x, y, 0, x, y, r);
-      const a = rng() * 0.12;
-      gr.addColorStop(0, rng() < 0.5 ? `rgba(60,55,50,${a})` : `rgba(170,165,160,${a})`);
-      gr.addColorStop(1, 'rgba(0,0,0,0)');
-      g.fillStyle = gr; g.fillRect(x - r, y - r, r * 2, r * 2);
-    }
-    // saw-cut seams
-    g.strokeStyle = 'rgba(40,38,36,0.55)'; g.lineWidth = 2;
-    g.beginPath(); g.moveTo(0, 1); g.lineTo(w, 1); g.moveTo(1, 0); g.lineTo(1, h); g.stroke();
-  }, [4, 6]);
-}
-
-function blockWallTex() {
-  const rng = mulberry32(7);
-  return canvasTex(512, 512, (g, w, h) => {
-    noiseFill(g, w, h, [150, 156, 152], 18, rng);
-    g.strokeStyle = 'rgba(80,84,82,0.7)'; g.lineWidth = 4;
-    const bh = 64, bw = 128;
-    for (let y = 0; y <= h; y += bh) {
-      g.beginPath(); g.moveTo(0, y); g.lineTo(w, y); g.stroke();
-      const off = (y / bh) % 2 ? bw / 2 : 0;
-      for (let x = off; x <= w; x += bw) { g.beginPath(); g.moveTo(x, y); g.lineTo(x, y + bh); g.stroke(); }
-    }
-    // grime at bottom
-    const gr = g.createLinearGradient(0, h * 0.7, 0, h);
-    gr.addColorStop(0, 'rgba(50,45,40,0)'); gr.addColorStop(1, 'rgba(50,45,40,0.25)');
-    g.fillStyle = gr; g.fillRect(0, 0, w, h);
-  }, [6, 2.5]);
 }
 
 function woodTex() {
@@ -136,14 +87,14 @@ export class World {
     const pm = new THREE.PMREMGenerator(this.renderer);
     const envTex = pm.fromScene(new RoomEnvironment(), 0.04).texture;
     S.environment = envTex;
-    S.environmentIntensity = 0.32;
-    S.background = new THREE.Color(0x14171b);
-    S.fog = new THREE.Fog(0x14171b, 7, 15);
+    S.environmentIntensity = 0.22;
+    S.background = new THREE.Color(0x0b0c0e);
+    S.fog = new THREE.Fog(0x0b0c0e, 5.5, 13.5);
 
     // ---- lights
-    const hemi = new THREE.HemisphereLight(0xcfe2ff, 0x2a2522, 0.55);
+    const hemi = new THREE.HemisphereLight(0xb8c8e0, 0x1e1a16, 0.3);
     S.add(hemi);
-    const key = new THREE.DirectionalLight(0xf2f6ff, 1.9);
+    const key = new THREE.DirectionalLight(0xdfe8ff, 1.15);
     key.position.set(1.2, 3.1, -1.2);
     key.target.position.set(0, 0, -2.5);
     key.castShadow = true;
@@ -168,13 +119,14 @@ export class World {
     this.scanGlow = scanGlow;
 
     // ---- room
-    const floorMat = new THREE.MeshStandardMaterial({ map: concreteTex(), roughness: 0.82, metalness: 0.0 });
+    const tex = this.quality.shelfBooks > 1000 ? 512 : 256;
+    const floorMat = concreteMaterial(tex);
     const floor = new THREE.Mesh(new THREE.PlaneGeometry(8, 12.5), floorMat);
     floor.rotation.x = -Math.PI / 2; floor.position.set(0, 0, -3.75);
     floor.receiveShadow = true;
     S.add(floor);
 
-    const wallMat = new THREE.MeshStandardMaterial({ map: blockWallTex(), roughness: 0.9 });
+    const wallMat = blockWallMaterial(tex);
     const mkWall = (w, h, x, y, z, ry) => {
       const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), wallMat);
       m.position.set(x, y, z); m.rotation.y = ry; m.receiveShadow = true; S.add(m); return m;
@@ -183,7 +135,7 @@ export class World {
     mkWall(12.5, 3.2, -4, 1.6, -3.75, Math.PI / 2);
     mkWall(12.5, 3.2, 4, 1.6, -3.75, -Math.PI / 2);
     mkWall(8, 3.2, 0, 1.6, 2.5, Math.PI);
-    const ceil = new THREE.Mesh(new THREE.PlaneGeometry(8, 12.5), new THREE.MeshStandardMaterial({ color: 0x2b2e33, roughness: 1 }));
+    const ceil = new THREE.Mesh(new THREE.PlaneGeometry(8, 12.5), new THREE.MeshStandardMaterial({ color: 0x1c1d1f, roughness: 1 }));
     ceil.rotation.x = Math.PI / 2; ceil.position.set(0, 3.2, -3.75); S.add(ceil);
     // safety stripe on floor
     const stripeTex = canvasTex(256, 32, (g, w, h) => {
@@ -195,12 +147,15 @@ export class World {
     stripe.rotation.x = -Math.PI / 2; stripe.position.set(0, 0.002, -6.2); stripe.receiveShadow = true; S.add(stripe);
 
     // fluorescent panels
-    const panelMat = new THREE.MeshStandardMaterial({ color: 0x111111, emissive: 0xe8f0ff, emissiveIntensity: 2.2 });
-    for (let z = -8; z <= 1; z += 3) for (const x of [-1.6, 1.6]) {
-      const p = new THREE.Mesh(new THREE.BoxGeometry(1.2, 0.04, 0.3), panelMat);
-      p.position.set(x, 3.17, z); S.add(p);
-    }
+    // a couple of old fluorescent tubes (one dead), the rest is bare bulbs (basement.js)
+    const panelMat = new THREE.MeshStandardMaterial({ color: 0x111111, emissive: 0xdfeaff, emissiveIntensity: 2.0 });
+    const deadMat = new THREE.MeshStandardMaterial({ color: 0x2a2b2c, roughness: 0.6 });
+    [[1.6, -2.5, panelMat], [-1.6, -5.5, deadMat], [1.6, -8.2, panelMat]].forEach(([x, z, m]) => {
+      const p = new THREE.Mesh(new THREE.BoxGeometry(1.2, 0.05, 0.16), m);
+      p.position.set(x, 2.95, z); S.add(p);
+    });
     this.panelMat = panelMat;
+    this.basement = buildBasement(this);
 
     this._buildDesk();
     this._buildAtmosphere(panelMat);
@@ -224,10 +179,10 @@ export class World {
       g.fillStyle = gx; g.fillRect(0, 0, w, h);
     });
     shaftTex.wrapS = shaftTex.wrapT = THREE.ClampToEdgeWrapping;
-    const shaftMat = new THREE.MeshBasicMaterial({ map: shaftTex, color: 0xcfe0ff, transparent: true, opacity: 0.07, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, fog: false });
-    for (let z = -8; z <= -2; z += 3) for (const x of [-1.6, 1.6]) {
-      const cone = new THREE.Mesh(new THREE.CylinderGeometry(0.5, 1.3, 3.1, 20, 1, true), shaftMat);
-      cone.position.set(x, 1.6, z);
+    const shaftMat = new THREE.MeshBasicMaterial({ map: shaftTex, color: 0xffcf99, transparent: true, opacity: 0.06, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, fog: false });
+    for (const [x, z] of [[0.15, -1.7], [-1.2, -4.6], [1.3, -7.3]]) {
+      const cone = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 1.1, 2.45, 20, 1, true), shaftMat);
+      cone.position.set(x, 1.22, z);
       S.add(cone);
     }
     // dust motes
@@ -527,8 +482,9 @@ export class World {
       if (b.position.z < 0.65) b.position.z += 3.3;
     }
     this._updateDust(dt, t);
+    this.basement.update(dt, t);
     // panel flicker, very occasionally
-    this.panelMat.emissiveIntensity = Math.random() < 0.004 ? 0.6 : 2.2;
+    this.panelMat.emissiveIntensity = Math.random() < 0.006 ? 0.4 : 2.0;
     if (this.fan.visible) {
       this.fanBlades.rotation.z += dt * 30;
       this.fanHead.rotation.y = Math.sin(t * 0.5) * 0.15;

@@ -443,6 +443,8 @@ function syncSettings() {
   const r = $('set-sens');
   r.value = sens;
   updateSens(sens);
+  const fov = typeof s.fov === 'number' ? s.fov : 78;
+  $('set-fov').value = fov; updateFov(fov);
   const q = (pulp().getQuality && pulp().getQuality().mode) || s.gfx || 'auto';
   for (const b of $('set-gfx').children) { b.classList.toggle('on', b.dataset.v === q); b.setAttribute('aria-checked', b.dataset.v === q ? 'true' : 'false'); }
 }
@@ -450,6 +452,11 @@ function syncSettings() {
 function updateSens(v) {
   $('set-sens-v').textContent = (+v).toFixed(2) + '\u00D7';
   $('set-sens').style.setProperty('--p', `${((v - 0.6) / 1.0) * 100}%`);
+}
+
+function updateFov(v) {
+  $('set-fov-v').textContent = Math.round(v) + '\u00B0';
+  $('set-fov').style.setProperty('--p', `${((v - 60) / 40) * 100}%`);
 }
 
 function bindSettings() {
@@ -482,6 +489,13 @@ function bindSettings() {
     if (s) s.sens = v;
   });
   r.addEventListener('change', () => { persist(); sfx.click(); });
+  const fr = $('set-fov');
+  fr.addEventListener('input', () => {
+    const s = save(); const v = Math.max(60, Math.min(100, +fr.value));
+    updateFov(v);
+    if (s) { s.fov = v; try { pulp().applyFov && pulp().applyFov(); } catch (_) {} }
+  });
+  fr.addEventListener('change', () => { persist(); sfx.click(); });
   for (const b of $('set-gfx').children) {
     b.addEventListener('click', () => {
       const s = save(); const v = b.dataset.v;
