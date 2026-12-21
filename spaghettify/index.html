@@ -1,0 +1,449 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Spaghettify</title>
+<meta name="claude:search" content="Interactive 3D black hole simulation built with three.js. Throw stars at the hole, watch tides shred them into glowing streams of particles, trigger jets, or fall through the event horizon yourself. Dark full-screen space scene with a bright, light-bending accretion disk. Also known as: black hole simulator, tidal disruption event, spaghettification, gravitational lensing toy, WebGL demo.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Anybody:wdth,wght@50..150,400..800&display=swap">
+<style>
+:root{color-scheme:dark;--ink:#f3eff5;--soft:#bdb4c6;--line:#ffffff2e;--pane:#0d0a12b8}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:#050407;color:var(--ink);font:500 15px/1.4 Anybody,"Segoe UI",system-ui,sans-serif;overflow:hidden}
+canvas{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none;cursor:crosshair}
+header{position:fixed;top:18px;left:20px;right:20px;pointer-events:none;transition:opacity .5s}
+h1{margin:0;font-size:clamp(26px,4.4vw,42px);line-height:1.05;font-weight:700;white-space:nowrap}
+header p{margin:6px 0 0;color:var(--soft);max-width:34ch}
+footer{position:fixed;bottom:18px;left:16px;right:16px;display:flex;flex-direction:column;align-items:center;gap:12px;pointer-events:none;transition:opacity .5s}
+#say{margin:0;min-height:1.4em;text-align:center;font-size:16px;text-shadow:0 0 12px #000,0 0 4px #000}
+nav{display:flex;flex-wrap:wrap;justify-content:center;gap:8px;pointer-events:auto}
+button{font:inherit;color:var(--ink);background:var(--pane);border:1px solid var(--line);border-radius:22px;min-height:44px;padding:0 16px;display:flex;align-items:center;gap:9px;cursor:pointer;transition:background .15s,border-color .15s}
+button:hover{border-color:#fff9}
+button:active{background:#ffffff26}
+button:focus-visible{outline:2px solid #fff;outline-offset:3px}
+button[aria-pressed=true]{background:var(--ink);color:#0d0a12}
+button i{border-radius:50%;background:var(--c);box-shadow:0 0 10px var(--c)}
+#dive{background:var(--ink);color:#0d0a12;border-color:var(--ink);font-weight:700}
+#veil{position:fixed;inset:0;background:#000;opacity:0;pointer-events:none}
+#out{position:fixed;bottom:24px;left:50%;transform:translateX(-50%)}
+[hidden]{display:none!important}
+.bare header,.bare footer{opacity:0}.bare nav{pointer-events:none;visibility:hidden}
+.bare #say{visibility:visible}
+.diving header,.diving nav{opacity:0;visibility:hidden}
+.diving footer{bottom:auto;top:clamp(24px,7vh,64px)}
+.diving #say{font-size:clamp(17px,2.6vw,22px)}
+@media(max-width:560px){button{padding:0 13px}header p{font-size:14px}}
+</style>
+<script type="importmap">{"imports":{
+"three":"https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.module.min.js",
+"three/addons/":"https://cdn.jsdelivr.net/npm/three@0.180.0/examples/jsm/"}}</script>
+</head>
+<body>
+<canvas id="view" aria-label="A black hole with a glowing accretion disk. Tap anywhere to throw a star at it."></canvas>
+<div id="veil"></div>
+<header>
+  <h1 aria-label="Spaghettify" id="name">Spaghettify</h1>
+  <p id="fed">Tap space to throw a star. Drag to orbit, scroll to zoom.</p>
+</header>
+<footer>
+  <p id="say" role="status">Bending light…</p>
+  <nav aria-label="Controls">
+    <button id="k0" style="--c:#ff6a3d"><i style="width:9px;height:9px"></i>Red dwarf</button>
+    <button id="k1" style="--c:#fff0c9"><i style="width:14px;height:14px"></i>Sun</button>
+    <button id="k2" style="--c:#9dbdff"><i style="width:20px;height:20px"></i>Blue giant</button>
+    <button id="slow" aria-pressed="false">Slow motion</button>
+    <button id="sound" aria-pressed="false">Sound</button>
+    <button id="dive">Fall in</button>
+  </nav>
+</footer>
+<button id="out" hidden>Get me out</button>
+
+<script type="module">
+// Units: 1 = the Schwarzschild radius, c = 1, so GM = 0.5.
+const $ = id => document.getElementById(id);
+const say = t => { $('say').textContent = t };
+// The title gets stretched as it nears the hole.
+$('name').innerHTML = [...'Spaghettify'].map((c, i) => `<span aria-hidden="true" style="font-stretch:${Math.round(50 + 100 * (i / 10) ** 1.6)}%">${c}</span>`).join('');
+
+let THREE, OrbitControls, EffectComposer, RenderPass, UnrealBloomPass, ShaderPass;
+try {
+  THREE = await import('three');
+  ({ OrbitControls } = await import('three/addons/controls/OrbitControls.js'));
+  ({ EffectComposer } = await import('three/addons/postprocessing/EffectComposer.js'));
+  ({ RenderPass } = await import('three/addons/postprocessing/RenderPass.js'));
+  ({ UnrealBloomPass } = await import('three/addons/postprocessing/UnrealBloomPass.js'));
+  ({ ShaderPass } = await import('three/addons/postprocessing/ShaderPass.js'));
+  start();
+} catch (e) {
+  console.error(e);
+  say('This needs WebGL 2 and a connection to load three.js. Try a recent desktop browser.');
+}
+
+function start() {
+const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
+const small = Math.min(innerWidth, innerHeight) < 600 || matchMedia('(pointer: coarse)').matches;
+const renderer = new THREE.WebGLRenderer({ canvas: $('view'), antialias: false, powerPreference: 'high-performance' });
+if (!renderer.extensions.get('EXT_color_buffer_float')) throw Error('no float targets');
+renderer.setPixelRatio(Math.min(devicePixelRatio, 1.5));
+renderer.autoClear = false;
+
+/* ---------- shared GLSL ---------- */
+const NOISE = `
+float hash(vec3 p){p=fract(p*vec3(.1031,.1030,.0973));p+=dot(p,p.yxz+33.33);return fract((p.x+p.y)*p.z);}
+vec3 hash3(vec3 p){return vec3(hash(p),hash(p+17.3),hash(p+41.7));}
+float noise(vec3 p){vec3 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);
+ return mix(mix(mix(hash(i),hash(i+vec3(1,0,0)),f.x),mix(hash(i+vec3(0,1,0)),hash(i+vec3(1,1,0)),f.x),f.y),
+  mix(mix(hash(i+vec3(0,0,1)),hash(i+vec3(1,0,1)),f.x),mix(hash(i+vec3(0,1,1)),hash(i+vec3(1,1,1)),f.x),f.y),f.z);}
+float fbm(vec3 p){float a=.5,s=0.;for(int i=0;i<4;i++){s+=a*noise(p);p=p*2.07+3.1;a*=.5;}return s;}`;
+// Blackbody colour, linear RGB, normalised to roughly constant brightness
+const BB = `
+vec3 bb(float T){float t=clamp(T,1200.,30000.)/100.;vec3 c;
+ c.r=t<=66.?1.:clamp(1.293*pow(t-60.,-.1332),0.,1.);
+ c.g=t<=66.?clamp(.3901*log(t)-.6318,0.,1.):clamp(1.1299*pow(t-60.,-.0755),0.,1.);
+ c.b=t>=66.?1.:t<=19.?0.:clamp(.5432*log(t-10.)-1.1963,0.,1.);
+ return pow(c,vec3(2.2));}`;
+const QUADV = `out vec2 vUv;void main(){vUv=uv;gl_Position=vec4(position.xy,0.,1.);}`;
+const quadGeo = new THREE.PlaneGeometry(2, 2);
+const quadCam = new THREE.Camera();
+const mat = (fragmentShader, uniforms, more = {}) => new THREE.ShaderMaterial({ glslVersion: THREE.GLSL3, vertexShader: QUADV, fragmentShader, uniforms, depthTest: false, depthWrite: false, ...more });
+const quad = new THREE.Mesh(quadGeo); quad.frustumCulled = false;
+const quadScene = new THREE.Scene(); quadScene.add(quad);
+const draw = (m, target, face) => { quad.material = m; renderer.setRenderTarget(target, face); renderer.render(quadScene, quadCam) };
+
+/* ---------- the galaxy, painted once into a cube map ---------- */
+const skyRT = new THREE.WebGLCubeRenderTarget(small ? 512 : 1024, { type: THREE.HalfFloatType });
+{
+  const m = mat(`in vec2 vUv;out vec4 o;uniform int face;${NOISE}
+  void main(){vec2 q=vUv*2.-1.;float s=q.x,t=q.y;
+   vec3 d=face==0?vec3(1,-t,-s):face==1?vec3(-1,-t,s):face==2?vec3(s,1,t):face==3?vec3(s,-1,-t):face==4?vec3(s,-t,1):vec3(-s,-t,-1);
+   d=normalize(d);vec3 n=normalize(vec3(.35,.8,-.5));float h=dot(d,n);
+   float w=fbm(d*2.3+4.)-.5;float band=exp(-pow((h+w*.35)/.2,2.));
+   float core=exp(-pow(distance(d,normalize(vec3(-.8,.1,-.45)))/.75,2.));
+   float dust=smoothstep(.42,.68,fbm(d*5.+fbm(d*9.)*1.4))*exp(-pow((h+w*.2)/.1,2.));
+   float cl=fbm(d*7.+w*3.);
+   vec3 c=band*(.35+cl)*mix(vec3(.045,.05,.085),vec3(.17,.115,.09),core)*(1.+1.6*core);
+   c+=pow(max(fbm(d*3.1+11.)-.5,0.),1.5)*vec3(.22,.03,.10)*(.25+band);
+   c+=pow(max(fbm(d*2.6-7.)-.52,0.),1.5)*vec3(.02,.10,.18);
+   c*=1.-.85*dust;o=vec4(c*c*2.2+c*.10,1.);}`, { face: { value: 0 } });
+  for (let f = 0; f < 6; f++) { m.uniforms.face.value = f; draw(m, skyRT, f) }
+}
+
+/* ---------- light paths: integrate every pixel's photon backwards ---------- */
+const U = {
+  sky: { value: skyRT.texture }, eye: { value: new THREE.Vector3() }, rot: { value: new THREE.Matrix3() },
+  tanv: { value: new THREE.Vector2() }, time: { value: 0 }, fall: { value: 0 }, feed: { value: 0 }, jet: { value: 0 }
+};
+const holeMat = mat(`precision highp float;in vec2 vUv;out vec4 o;
+uniform samplerCube sky;uniform vec3 eye;uniform mat3 rot;uniform vec2 tanv;uniform float time,fall,feed,jet;
+${NOISE}${BB}
+vec3 stars(vec3 d){vec3 c=vec3(0);
+ for(int i=0;i<3;i++){float n=i==0?38.:i==1?80.:150.;vec3 p=d*n+float(i)*31.7,id=floor(p);
+  vec3 h=hash3(id);float pick=hash(id+7.7);
+  float thr=i==0?.95:i==1?.94:.92;
+  if(pick>thr){vec3 q=fract(p)-(.3+.4*h);float mag=pow((pick-thr)/(1.-thr),5.);
+   // distance to the star measured on the sky, not along the view direction
+   q-=d*dot(q,d);float r=length(q)/n;float sz=.0011;
+   c+=bb(3000.+h.x*h.x*16000.)*exp(-r*r/(sz*sz))*(.12+4.5*mag);}}
+ return c;}
+float gas(float r,float a,float seed){
+ return fbm(vec3(cos(a)*1.7,sin(a)*1.7,r*2.1+seed))*.62+fbm(vec3(cos(a)*4.,sin(a)*4.,r*6.5-seed))*.5;}
+vec4 disk(vec3 p,float E,float Ly){
+ float r=length(p.xz);if(r<2.7||r>13.)return vec4(0);
+ float om=sqrt(.5/(r*r*r)),a=atan(p.z,p.x);
+ // two shearing copies cross-faded, so the swirl never winds up
+ float T=46.,t0=time/T,f0=fract(t0),f1=fract(t0+.5);
+ float n=mix(gas(r,a+om*f0*T,floor(t0)*3.7),gas(r,a+om*f1*T,floor(t0+.5)*5.3+9.),abs(2.*f0-1.));
+ float edge=smoothstep(2.75,3.25,r)*(1.-smoothstep(6.,13.,r));
+ float dens=edge*smoothstep(.22,.85,n);
+ float g=sqrt(max(1.-1.5/r,.02))/max(E-om*Ly,.05);
+ float temp=5400.*pow(3.2/r,.62)*(1.+.25*feed);
+ float I=1.15*pow(3.2/r,1.9)*pow(clamp(g,.1,2.4),3.2)*(1.+.7*feed);
+ return vec4(bb(temp*g)*I*(.08+1.9*dens*dens)*edge,clamp(dens*1.35,0.,.93));}
+void main(){
+ vec2 s=(vUv*2.-1.)*tanv;vec3 n=normalize(rot*vec3(s,-1.));
+ vec3 p=eye;float r=length(p);vec3 rh=p/r;float nr=dot(n,rh);
+ // observer frame: hovering (fall=0) or free-falling from rest (fall=1, valid inside the horizon too)
+ float vr=mix(sqrt(max(1.-1./r,0.))*nr,nr+sqrt(1./r),fall);
+ vec3 v=n-rh*nr+rh*vr;
+ float E=sqrt(max(vr*vr+(1.-nr*nr)*(1.-1./r),1e-4));
+ vec3 L=cross(p,v);float h2=dot(L,L);
+ bool inside=r<1.;float R=max(30.,r+6.);
+ vec3 col=vec3(0);float tr=1.;bool out_=false;
+ float jit=hash(vec3(gl_FragCoord.xy,fract(time)*91.));
+ // inside, directions with negative energy at infinity never connect to our sky
+ if(!(inside&&(vr<=0.||1.+nr*sqrt(1./r)<=0.)))
+ for(int i=0;i<130;i++){
+  float dt=(r<5.?.085:.13)*r/length(v);if(i==0)dt*=.3+.7*jit;
+  vec3 a=-1.5*h2*p/pow(r,5.);
+  vec3 q=p+v*dt+.5*a*dt*dt;float rq=length(q);
+  v+=.5*dt*(a-1.5*h2*q/pow(rq,5.));
+  if(q.y*p.y<0.&&max(r,rq)>2.6){vec3 x=mix(p,q,p.y/(p.y-q.y));vec4 d=disk(x,E,-L.y);col+=tr*d.rgb;tr*=1.-d.a;}
+  if(jet>.01){float y=abs(q.y),ro=length(q.xz),w=.13+.115*y;
+   if(ro<w*3.&&y>.9){float k=exp(-ro*ro/(w*w))*smoothstep(1.,2.4,y)/(1.+.05*y*y);
+    float kn=.35+1.3*pow(noise(vec3(q.xz*1.3/w,y*1.1-time*.55)),2.);
+    col+=tr*.55*jet*k*kn*length(q-p)*mix(vec3(.75,.85,1.5),vec3(.6,.22,1.1),smoothstep(1.,14.,y));}}
+  p=q;r=rq;
+  if(inside){if(r>1.)inside=false;else if(r<.03)break;}
+  else if(r<1.)break;
+  if(tr<.02)break;
+  if(r>R&&dot(p,v)>0.){out_=true;break;}
+ }
+ if(out_){vec3 d=normalize(v);float shift=clamp(1./(E*E),.15,5.);
+  col+=tr*(texture(sky,d).rgb+stars(d))*shift;}
+ o=vec4(min(col,vec3(24.)),1.);}`, U);
+let q = small ? .55 : .75;                       // light-path resolution, tuned live
+const holeRT = new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType, depthBuffer: false });
+
+/* ---------- stars as GPU particles ---------- */
+const SLOTS = 8, W = 512, ROWS = small ? 24 : 64, H = SLOTS * ROWS;
+const mkSim = () => new THREE.WebGLRenderTarget(W, H, { count: 2, type: THREE.FloatType, minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter, depthBuffer: false });
+let simA = mkSim(), simB = mkSim();
+const arr = f => Array.from({ length: SLOTS }, f);
+const S = {
+  tp: { value: null }, tv: { value: null }, dt: { value: 0 }, spawn: { value: -2 },
+  sp: { value: arr(() => new THREE.Vector4(0, 0, 0, 0)) }, sv: { value: arr(() => new THREE.Vector4()) }
+};
+const SEED = `vec3 seedPos(vec2 id){vec3 h=hash3(vec3(id,5.));float z=h.x*2.-1.,a=6.28318*h.y;return pow(h.z,.45)*vec3(sqrt(1.-z*z)*vec2(cos(a),sin(a)),z);}`;
+const simMat = mat(`precision highp float;layout(location=0) out vec4 oP;layout(location=1) out vec4 oV;
+uniform sampler2D tp,tv;uniform float dt;uniform int spawn;uniform vec4 sp[${SLOTS}],sv[${SLOTS}];
+${NOISE}${SEED}
+vec3 grav(vec3 p){float r=length(p);float d=max(r-1.,.06);return -.5/(d*d)*p/r;}
+void main(){ivec2 id=ivec2(gl_FragCoord.xy);int k=id.y/${ROWS};
+ vec4 P=texelFetch(tp,id,0),V=texelFetch(tv,id,0);vec3 off=seedPos(vec2(id))*sv[k].w;
+ if(spawn==-2){oP=vec4(0,0,0,-1);oV=vec4(0);return;}
+ if(k==spawn){oP=vec4(sp[k].xyz+off,1.);oV=vec4(sv[k].xyz,0.);return;}
+ if(P.w<=0.){oP=P;oV=V;return;}
+ vec3 a=grav(P.xyz);float K=sp[k].w;
+ a+=-K*(P.xyz-sp[k].xyz-off)-1.4*sqrt(K)*(V.xyz-sv[k].xyz);
+ float r=length(P.xyz);
+ if(K<.01){vec3 rh=P.xyz/r;float in_=1.-smoothstep(9.,16.,r);
+  a-=in_*(.022*rh*dot(V.xyz,rh)+vec3(0,.02*V.y,0)+.0016*V.xyz);
+  V.w+=dt;}
+ V.xyz+=a*dt;float sp_=length(V.xyz);if(sp_>.98)V.xyz*=.98/sp_;
+ P.xyz+=V.xyz*dt;r=length(P.xyz);
+ P.w=1.-smoothstep(260.,520.,V.w*(.75+.5*hash(vec3(id,9.))));
+ if(r<1.05||r>70.)P.w=0.;
+ oP=P;oV=V;}`, S);
+draw(simMat, simA); draw(simMat, simB); S.spawn.value = -1;
+
+const scene = new THREE.Scene();
+const camera = new THREE.PerspectiveCamera(45, 1, .05, 400);
+const back = new THREE.Mesh(quadGeo, mat(`in vec2 vUv;out vec4 o;uniform sampler2D t;void main(){o=texture(t,vUv);}`, { t: { value: holeRT.texture } }));
+back.frustumCulled = false; back.renderOrder = -1; scene.add(back);
+const refs = new Float32Array(W * H * 3);
+for (let i = 0; i < W * H; i++) { refs[i * 3] = i % W; refs[i * 3 + 1] = i / W | 0 }
+const pGeo = new THREE.BufferGeometry(); pGeo.setAttribute('position', new THREE.BufferAttribute(refs, 3));
+const PU = { tp: S.tp, tv: S.tv, sp: S.sp, temp: { value: new Array(SLOTS).fill(5800) }, px: { value: 1 }, show: { value: 1 }, gain: { value: 32 / ROWS } };
+// Each particle is drawn twice: its direct image, and the ghost whose light went round the other side.
+for (const ghost of [0, 1]) {
+  const m = new THREE.ShaderMaterial({
+    glslVersion: THREE.GLSL3, uniforms: PU, transparent: true, depthTest: false, depthWrite: false, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneFactor,
+    vertexShader: `uniform sampler2D tp,tv;uniform vec4 sp[${SLOTS}];uniform float temp[${SLOTS}];uniform float px,show,gain;out vec3 c;
+${NOISE}${BB}
+void main(){ivec2 id=ivec2(position.xy);int k=id.y/${ROWS};vec4 P=texelFetch(tp,id,0),V=texelFetch(tv,id,0);
+ gl_PointSize=0.;gl_Position=vec4(9,9,9,1);c=vec3(0);if(P.w<=0.)return;
+ float rnd=hash(vec3(position.xy,2.));vec3 C=cameraPosition,d=P.xyz-C;float Dl=length(C),D=length(d);vec3 f=-C/Dl;
+ float Ds=dot(d,f);vec3 e=d-f*Ds;float b=max(length(e),1e-4);e/=b;
+ float be=atan(b,Ds),z=Ds-Dl,h=sqrt(z*z+b*b);
+ float Dls=.5*(z+h)*(.5+.5*clamp(z/h,0.,1.)),tE=2.*Dls/(Dl*D),root=sqrt(be*be+4.*tE);
+ float behind=smoothstep(0.,1.5,z),lim=behind*2.6/Dl*(1.01+.05*rnd);
+ float th=max(.5*(root${ghost ? '-' : '+'}be),lim),I=1.;
+ ${ghost ? 'e=-e;I=.35*behind*clamp(.5*sqrt(tE)/be,0.,1.);if(I<.01)return;' : ''}
+ vec3 Q=C+D*(f*cos(th)+e*sin(th));vec4 m=viewMatrix*vec4(Q,1.);if(m.z>-.1)return;
+ gl_Position=projectionMatrix*m;
+ float r=length(P.xyz),free=1.-smoothstep(.0,.3,sp[k].w);
+ float g=sqrt(max(1.-1./r,.0))*sqrt(max(1.-dot(V.xyz,V.xyz),.02))/(1.+dot(V.xyz,d/D));
+ float T=temp[k]*(1.+free*.9/(r-.4))*(.8+.4*rnd);
+ float s=mix(.055,.085,free)*(.5+.9*rnd*rnd)*px/-m.z,cs=max(s,1.6);gl_PointSize=min(cs,40.);
+ I*=mix(.06,.34,free)*(s*s)/(cs*cs)*P.w*pow(clamp(g,.05,1.9),3.)*(1.+free*5./(r*r))*show*gain;
+ c=bb(T*g)*I;}`,
+    fragmentShader: `in vec3 c;out vec4 o;void main(){vec2 p=gl_PointCoord*2.-1.;float r=dot(p,p);if(r>1.)discard;o=vec4(c*exp(-3.*r)*1.6,1.);}`
+  });
+  const pts = new THREE.Points(pGeo, m); pts.frustumCulled = false; scene.add(pts);
+}
+
+/* ---------- film ---------- */
+const composer = new EffectComposer(renderer, new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType }));
+composer.addPass(new RenderPass(scene, camera));
+const bloom = new UnrealBloomPass(new THREE.Vector2(4, 4), .22, .6, .9); composer.addPass(bloom);
+const film = new ShaderPass(new THREE.ShaderMaterial({
+  uniforms: { tDiffuse: { value: null }, t: { value: 0 }, ex: { value: 1 } }, vertexShader: `varying vec2 v;void main(){v=uv;gl_Position=vec4(position.xy,0.,1.);}`,
+  fragmentShader: `varying vec2 v;uniform sampler2D tDiffuse;uniform float t,ex;
+  void main(){vec3 c=texture2D(tDiffuse,v).rgb*ex;vec2 q=v-.5;c*=1.-.75*dot(q,q);
+   c=clamp((c*(2.51*c+.03))/(c*(2.43*c+.59)+.14),0.,1.);c=pow(c,vec3(1./2.2));
+   c+=(fract(sin(dot(gl_FragCoord.xy+t,vec2(12.9898,78.233)))*43758.5)-.5)*.022;gl_FragColor=vec4(c,1.);}` }));
+composer.addPass(film);
+
+const controls = new OrbitControls(camera, renderer.domElement);
+Object.assign(controls, { enableDamping: true, enablePan: false, minDistance: 6, maxDistance: 45, autoRotate: !calm, autoRotateSpeed: .35, rotateSpeed: .6 });
+const home = () => camera.position.setFromSphericalCoords(innerWidth < innerHeight ? 30 : 21, Math.PI / 2 - .2, .7);
+function size() {
+  const w = innerWidth, h = innerHeight; renderer.setSize(w, h, false); composer.setPixelRatio(renderer.getPixelRatio()); composer.setSize(w, h);
+  camera.aspect = w / h; camera.updateProjectionMatrix(); fit();
+}
+function fit() {
+  const p = renderer.getPixelRatio() * q; holeRT.setSize(Math.max(2, innerWidth * p | 0), Math.max(2, innerHeight * p | 0));
+  PU.px.value = innerHeight * renderer.getPixelRatio() / (2 * Math.tan(camera.fov * Math.PI / 360));
+}
+home(); size(); addEventListener('resize', size);
+
+/* ---------- star bookkeeping on the CPU (same physics, 64 tracers a star) ---------- */
+const KINDS = [
+  { name: 'Red dwarf', mass: .3, size: .38, temp: 3100, tide: 3.4 },
+  { name: 'Sun', mass: 1, size: .62, temp: 5900, tide: 4.6 },
+  { name: 'Blue giant', mass: 8, size: 1.05, temp: 15000, tide: 6.6 }];
+const stars = new Array(SLOTS).fill(null), queue = [];
+let next = 0, kind = 1, eaten = 0, feed = 0, thrown = 0, sayAt = 0;
+const note = t => { if (!dive) { say(t); sayAt = performance.now() } };
+const V3 = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), tmp = V3(), rh = V3();
+function pull(p, v, dt, free) {
+  let r = p.length(); const d = Math.max(r - 1, .06); rh.copy(p).divideScalar(r);
+  tmp.copy(rh).multiplyScalar(-.5 / (d * d));
+  if (free) { const i = 1 - THREE.MathUtils.smoothstep(r, 9, 16); tmp.addScaledVector(rh, -i * .022 * v.dot(rh)).addScaledVector(v, -i * .0016); tmp.y -= i * .02 * v.y }
+  v.addScaledVector(tmp, dt); if (v.length() > .98) v.setLength(.98); p.addScaledVector(v, dt);
+}
+function launch(k, from) {
+  if (dive) return;
+  kind = k; const K = KINDS[k], p = V3();
+  if (from) p.copy(from); else { const a = Math.random() * 6.283; p.set(Math.cos(a) * 13, 1.5 + Math.random() * 3, Math.sin(a) * 13) }
+  const r = THREE.MathUtils.clamp(p.length(), 8, 16); p.setLength(r);
+  // Aim for a chosen closest approach on a barely bound orbit
+  const rp = 2.5 + Math.random() * 1.1, En = -.018, L = rp * Math.sqrt(2 * (En + .5 / (rp - 1)));
+  const vt = L / r, vr = -Math.sqrt(Math.max(2 * (En + .5 / (r - 1)) - vt * vt, 0));
+  const u = p.clone().normalize(), t = V3(0, 1, 0).cross(u);
+  if (t.length() < .1) t.set(1, 0, 0); t.normalize().addScaledVector(V3().crossVectors(u, t).normalize(), (Math.random() - .5) * .7).normalize();
+  // the disk turns the other way round: a -> a + om t in the shader means decreasing angle, i.e. +y spin
+  const s = { K, p, v: u.multiplyScalar(vr).addScaledVector(t, vt), hold: .6, whole: true, bits: null, ate: 0, told: false, age: 0 };
+  queue.push(s); thrown++; note(`${K.name} inbound`); chime(k);
+}
+function step(dt) {
+  let spawn = -1;
+  if (queue.length) { spawn = next; next = (next + 1) % SLOTS; stars[spawn] = queue.shift(); PU.temp.value[spawn] = stars[spawn].K.temp }
+  stars.forEach((s, i) => {
+    if (!s) return;
+    if (i !== spawn) {
+      if (s.whole) {
+        pull(s.p, s.v, dt, false); const r = s.p.length(), t = s.K.tide;
+        s.hold = Math.min(s.hold, .6 * THREE.MathUtils.smoothstep(r, t * .8, t * 1.25)); if (s.hold < .01) {
+          s.hold = 0; s.whole = false; note(`${s.K.name} torn apart ${r.toFixed(1)} horizon radii out`); thud(.5);
+          s.bits = Array.from({ length: 64 }, () => { const o = V3().randomDirection().multiplyScalar(s.K.size * Math.random() ** .45); return { p: s.p.clone().add(o), v: s.v.clone() } });
+        }
+      } else {
+        s.age += dt;
+        for (const b of s.bits) if (b.p && b.p.length() < 60) {
+          pull(b.p, b.v, dt, true);
+          if (b.p.length() < 1.05) { b.p = null; s.ate++; eaten += s.K.mass / 64; feed += .035 * (.6 + .4 * Math.sqrt(s.K.mass)); if (s.ate % 12 === 1) thud(.25) }
+        }
+        if (!s.told && s.age > 75) {
+          s.told = true; const pc = Math.round(s.ate / .64);
+          note(pc ? `${pc}% swallowed so far. The rest is orbiting or flung away.` : 'It missed. The debris is in orbit for now.');
+        }
+      }
+    }
+    S.sp.value[i].set(s.p.x, s.p.y, s.p.z, s.hold); S.sv.value[i].set(s.v.x, s.v.y, s.v.z, s.K.size);
+  });
+  S.dt.value = dt; S.spawn.value = spawn; S.tp.value = simA.textures[0]; S.tv.value = simA.textures[1];
+  draw(simMat, simB); [simA, simB] = [simB, simA];
+}
+
+/* ---------- falling in ---------- */
+let dive = null;
+function startDive() {
+  if (dive) return;
+  const sph = new THREE.Spherical().setFromVector3(camera.position), up = Math.PI / 2 - sph.phi;
+  dive = { t: 0, home: camera.position.clone(), r0: sph.radius, el0: up, el1: Math.max(Math.abs(up), .24) * (up < 0 ? -1 : 1), az: sph.theta };
+  controls.enabled = false; document.body.classList.add('diving'); $('out').hidden = false; $('out').focus(); note2 = '';
+}
+function endDive() {
+  if (!dive) return; camera.position.copy(dive.home); dive = null; U.fall.value = 0; PU.show.value = 1; film.uniforms.ex.value = 1; camera.fov = 45; camera.updateProjectionMatrix();
+  controls.enabled = true; controls.update(); document.body.classList.remove('diving'); $('out').hidden = true; $('dive').focus();
+  $('veil').style.transition = 'opacity 1.5s'; $('veil').style.opacity = 0; note('Back outside. No real trip has a return leg.');
+}
+let note2 = '';
+function runDive(dt) {
+  const d = dive, m = THREE.MathUtils; d.t += dt; const T = 21, end = .14;
+  const k = d.t / T, r = d.r0 * Math.pow(end / d.r0, Math.pow(Math.min(k, 1), 1.15));
+  U.fall.value = m.smoothstep(k, 0, .3); PU.show.value = m.smoothstep(r, 3, 7);
+  film.uniforms.ex.value = 1 - .6 * m.smoothstep(-r, -14, -5) * m.smoothstep(r, .5, 3);   // squint past the disk
+  const el = m.lerp(d.el0, d.el1, m.smoothstep(k, 0, .25)), az = d.az + (calm ? 0 : .9 * m.smoothstep(k, 0, .7));
+  camera.position.setFromSphericalCoords(r, Math.PI / 2 - el, az); camera.lookAt(0, 0, 0);
+  camera.rotateZ(-.16); camera.rotateX(1.38 * m.smootherstep(-r, -1.7, -.3));   // look up and back out at the shrinking sky
+  camera.fov = 45 + 35 * m.smoothstep(k, .3, .75); camera.updateProjectionMatrix();
+  $('veil').style.transition = 'none'; $('veil').style.opacity = m.smoothstep(k, .95, 1);
+  const line = r > 9 ? 'Falling. You feel nothing at all.' : r > 3 ? `${r.toFixed(1)} horizon radii. The inner gas orbits at half the speed of light.`
+    : r > 1.5 ? 'No stable orbit exists below here.' : r > 1 ? 'Light itself can circle at this height.'
+      : r > .45 ? 'You crossed the horizon. Nothing marked the spot.' : 'Every direction now leads to the centre.';
+  if (line !== note2) say(note2 = line);
+  if (k > 1.06) endDive();
+}
+
+/* ---------- sound ---------- */
+let ac = null, bus, rumble, hiss, on = false;
+function sound() {
+  on = !on; $('sound').setAttribute('aria-pressed', on);
+  if (on && !ac) {
+    ac = new (window.AudioContext || webkitAudioContext)(); bus = ac.createGain(); bus.gain.value = 0; bus.connect(ac.destination);
+    rumble = ac.createBiquadFilter(); rumble.type = 'lowpass'; rumble.frequency.value = 140; rumble.connect(bus);
+    for (const [f, g] of [[41.2, .32], [41.6, .32], [61.9, .16], [82.1, .1]]) { const o = ac.createOscillator(), a = ac.createGain(); o.type = 'sawtooth'; o.frequency.value = f; a.gain.value = g; o.connect(a).connect(rumble); o.start() }
+    const b = ac.createBuffer(1, ac.sampleRate * 3, ac.sampleRate), x = b.getChannelData(0); for (let i = 0; i < x.length; i++) x[i] = Math.random() * 2 - 1;
+    const n = ac.createBufferSource(), bp = ac.createBiquadFilter(); n.buffer = b; n.loop = true; bp.type = 'bandpass'; bp.frequency.value = 420; bp.Q.value = .6; hiss = ac.createGain(); hiss.gain.value = 0; n.connect(bp).connect(hiss).connect(bus); n.start();
+  }
+  if (ac) { ac.resume().catch(() => {}); bus.gain.setTargetAtTime(on ? .35 : 0, ac.currentTime, .3) }
+}
+function blip(f0, f1, len, vol, type = 'sine') {
+  if (!on) return; const t = ac.currentTime, o = ac.createOscillator(), g = ac.createGain(); o.type = type; o.frequency.setValueAtTime(f0, t); o.frequency.exponentialRampToValueAtTime(f1, t + len);
+  g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(.001, t + len); o.connect(g).connect(bus); o.start(); o.stop(t + len);
+}
+function thud(v) { blip(95, 28, 1.1, v * 1.6) }
+function chime(k) { blip([660, 440, 220][k], [330, 220, 110][k], 2.2, .3, 'triangle') }
+
+/* ---------- input ---------- */
+[0, 1, 2].forEach(k => $('k' + k).addEventListener('click', () => launch(k)));
+let slow = false;
+const setSlow = () => { slow = !slow; $('slow').setAttribute('aria-pressed', slow) };
+$('slow').addEventListener('click', setSlow); $('sound').addEventListener('click', sound);
+$('dive').addEventListener('click', startDive); $('out').addEventListener('click', endDive);
+addEventListener('keydown', e => {
+  if (e.ctrlKey || e.metaKey || e.altKey || e.repeat) return; const k = e.key.toLowerCase();
+  if (k === 'escape') endDive(); else if ('123'.includes(k)) launch(k - 1); else if (k === 'f') startDive(); else if (k === 's') setSlow(); else if (k === 'm') sound(); else if (k === 'h') document.body.classList.toggle('bare');
+});
+let down = null; const cv = renderer.domElement, ray = new THREE.Raycaster();
+cv.addEventListener('pointerdown', e => { down = e.isPrimary ? [e.clientX, e.clientY, performance.now()] : null; controls.autoRotate = false });
+cv.addEventListener('pointerup', e => {
+  if (!down || !e.isPrimary || dive || Math.hypot(e.clientX - down[0], e.clientY - down[1]) > 7 || performance.now() - down[2] > 450) return;
+  ray.setFromCamera(new THREE.Vector2(e.clientX / innerWidth * 2 - 1, 1 - e.clientY / innerHeight * 2), camera);
+  const hit = ray.ray.intersectPlane(new THREE.Plane(camera.position.clone().normalize(), 0), V3());
+  if (hit && hit.length() > .1) launch(kind, hit);
+});
+
+/* ---------- loop ---------- */
+let last = performance.now(), sim = 40, slowF = 1, slowMs = 16, tuned = last, auto = calm ? Infinity : last + 900, shown = -1;
+function frame(now) {
+  const real = Math.max(0, now - last), dt = Math.min(real / 1000, .05); last = now;
+  if (now > auto) { auto = Infinity; if (!thrown) launch(1, V3(-11, 4, 7)) }
+  slowF += ((slow ? .15 : 1) - slowF) * Math.min(1, dt * 5);
+  const adv = dt * 10 * slowF * (dive ? .5 : 1), n = Math.max(1, Math.ceil(adv / .1));
+  for (let i = 0; i < n; i++) step(adv / n);
+  sim += adv; feed = Math.min(feed, 1.8) * Math.exp(-adv / 45);
+  const m = THREE.MathUtils; U.time.value = sim; U.feed.value = feed; U.jet.value += (m.smoothstep(feed, .25, 1.1) * 1.5 - U.jet.value) * Math.min(1, dt * 2);
+  if (dive) runDive(dt); else { controls.update(dt); camera.rotateZ(-.16) }
+  camera.updateMatrixWorld();
+  U.eye.value.copy(camera.position); U.rot.value.setFromMatrix4(camera.matrixWorld);
+  const tv = Math.tan(camera.fov * Math.PI / 360); U.tanv.value.set(tv * camera.aspect, tv);
+  S.tp.value = simA.textures[0]; S.tv.value = simA.textures[1];
+  draw(holeMat, holeRT); film.uniforms.t.value = calm ? 0 : now % 1000; composer.render();
+  if (on) { rumble.frequency.setTargetAtTime(110 + feed * 420, ac.currentTime, .2); hiss.gain.setTargetAtTime(Math.min(.3, feed * .16), ac.currentTime, .2) }
+  const f = Math.round(eaten * 10); if (f !== shown && f > 0) { shown = f; $('fed').textContent = `${(f / 10).toFixed(1)} suns swallowed` }
+  if (!dive && sayAt && now - sayAt > 6000) { sayAt = 0; say('') }
+  // Trade light-path resolution for frame rate
+  if (real < 400) slowMs += (real - slowMs) * .06;
+  if (now - tuned > 1200) { tuned = now; const was = q; if (slowMs > 24) q = Math.max(.3, q * .84); else if (slowMs < 17.5) q = Math.min(1, q * 1.08); if (Math.abs(q - was) > .01) fit() }
+  requestAnimationFrame(frame);
+}
+say('');
+requestAnimationFrame(frame);
+}
+</script>
+</body>
+</html>
