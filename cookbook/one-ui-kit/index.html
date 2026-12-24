@@ -1,0 +1,91 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<title>One UI black and red kit</title>
+<meta name="claude:search" content="A theme kit for Samsung phones: four full-size black and red wallpapers (a greatsword under an eclipse, a striped red sun) and twenty matching app icons. Preview them on a phone, save them, and follow short steps for Good Lock and Theme Park. Also known as One UI 9 theme, Galaxy wallpaper pack, AMOLED black wallpaper.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600&family=Barlow+Condensed:wght@700;800&display=swap">
+<style>
+:root{color-scheme:dark;--red:#e11d2e;--hot:#ff4a5a;--ink:#fff;--dim:#b8aeaf;--line:#3a1218}
+*{box-sizing:border-box;min-width:0}[hidden]{display:none!important}
+body{margin:0;background:#000;color:var(--ink);font:17px/1.5 Barlow,system-ui,sans-serif;overflow-x:clip}
+h1,h2{font-family:'Barlow Condensed',Barlow,Impact,sans-serif;font-weight:800;line-height:1;margin:0;text-wrap:balance}
+h1{font-size:clamp(40px,6vw,72px)}h2{font-size:clamp(28px,4vw,38px)}
+p{margin:0;color:var(--dim);max-width:62ch}
+.wrap{max-width:1160px;margin:0 auto;padding:0 20px}
+.top{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:32px 64px;align-items:center;padding-block:40px 56px}
+.top>div{display:grid;gap:20px;justify-items:start}
+.phone{width:min(300px,74vw);aspect-ratio:1440/3120;border-radius:34px;overflow:hidden;position:relative;border:6px solid #1b1214;background:#000;outline:1px solid #3a1218;justify-self:center}
+.phone img{width:100%;height:100%;object-fit:cover;display:block}
+.clock{position:absolute;left:0;right:0;top:7%;text-align:center;font:800 min(94px,23vw)/.84 'Barlow Condensed',Impact,sans-serif;pointer-events:none}
+.clock b{display:block;color:var(--red);font-weight:800}
+.phone.left .clock{text-align:left;left:7%;font-size:min(66px,16vw)}
+.home{position:absolute;inset:14% 6% auto;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px 10px;pointer-events:none}
+.home img{width:100%;height:auto}
+.picks{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;width:100%;max-width:460px}
+.picks button{padding:0;border:2px solid var(--line);border-radius:14px;overflow:hidden;background:#000;cursor:pointer;aspect-ratio:9/16;min-height:44px}
+.picks img{width:100%;height:100%;object-fit:cover;display:block}
+.picks button[aria-pressed=true]{border-color:var(--hot)}
+button.do{font:600 17px Barlow,system-ui,sans-serif;min-height:48px;padding:0 22px;border-radius:24px;border:0;background:var(--red);color:#fff;cursor:pointer}
+button:focus-visible{outline:3px solid #fff;outline-offset:3px}
+.band{background:#0d0305;border-block:1px solid var(--line);padding-block:48px}
+.icons{display:grid;grid-template-columns:repeat(auto-fill,minmax(76px,1fr));gap:20px 14px;margin-top:28px}
+.icons button{background:none;border:0;color:var(--ink);font:500 14px Barlow,system-ui,sans-serif;display:grid;gap:8px;justify-items:center;padding:0;cursor:pointer}
+.icons img{width:64px;height:64px}
+.how{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:40px;padding-block:56px}
+ol{margin:18px 0 0;padding-left:22px;display:grid;gap:12px}li::marker{color:var(--hot);font-weight:600}
+.sw{display:grid;gap:10px;margin-top:18px}
+.sw button{display:grid;grid-template-columns:44px 1fr auto;gap:14px;align-items:center;min-height:52px;background:#120608;border:1px solid var(--line);border-radius:14px;color:var(--ink);font:inherit;padding:4px 14px 4px 5px;text-align:left;cursor:pointer}
+.sw i{width:42px;height:42px;border-radius:10px;border:1px solid #ffffff22}
+.sw code{font:600 16px Barlow,system-ui,sans-serif;color:var(--dim)}
+#say{min-height:1.5em;color:var(--hot)}
+@media(max-width:760px){.top{grid-template-columns:1fr;padding-top:24px}.top>.phone{order:-1}}
+</style></head><body>
+<main>
+<section class="top wrap">
+ <div>
+  <h1>Black and red for One UI</h1>
+  <p id="about"></p>
+  <div class="picks" id="picks"></div>
+  <button class="do" id="save" hidden>Save this wallpaper</button>
+  <p id="say" role="status">On your phone, press and hold the picture to save it.</p>
+ </div>
+ <div class="phone" id="phone"><img id="wall" alt="" src="wallpapers/berserker.png"><div class="clock" id="clock" aria-hidden="true">10<b>09</b></div><div class="home" id="home" hidden></div></div>
+</section>
+<section class="band"><div class="wrap">
+ <h2>Twenty icons to match</h2>
+ <p style="margin-top:12px">Each one is 512 pixels with a clear background. Tap one to save it, or press and hold it.</p>
+ <div class="icons" id="icons"></div>
+</div></section>
+<section class="how wrap">
+ <div><h2>Put it on your phone</h2><ol>
+  <li>Save two wallpapers: one for the lock screen, and the dim sun for the home screen so your icons stay easy to read.</li>
+  <li>Open Settings, Wallpaper and style, and choose each picture for its screen. If it asks to dim or tint the picture, say no.</li>
+  <li>Install Good Lock from the Galaxy Store, then add Theme Park inside it.</li>
+  <li>In Theme Park, make a new theme from the wallpaper. Change its colours to the ones listed here for the quick panel, keyboard and volume.</li>
+  <li>For the icons, use the icon section and swap in these pictures where your version lets you pick an image.</li>
+ </ol><p style="margin-top:18px">Theme Park's menus change between versions, so names may differ a little. It only works on Samsung phones.</p></div>
+ <div><h2>The colours</h2><p style="margin-top:12px">Tap one to copy its code.</p><div class="sw" id="sw"></div></div>
+</section>
+</main>
+<script type="module">
+const $=i=>document.getElementById(i),
+walls=[['berserker','Eclipse','A greatsword under a red eclipse. Good for the lock screen with the clock on the left.','left'],['red-sun','Red sun','Two thirds of this one is pure black, so an AMOLED screen turns those pixels off.',''],['red-sun-dim','Dim sun','The same sun, darker, so home screen icons stay readable.','apps'],['berserker-title','Eclipse, titled','The greatsword with its name underneath.','left']],
+icons='Phone Messages Browser Camera Gallery Clock Settings Music Maps Calendar Notes Mail Store Calculator Weather Health Files Wallet Video Contacts'.split(' '),
+colours=[['Background','#000000'],['Cards and panels','#0A0405'],['Main red','#E11D2E'],['Bright red, for icons','#FF4A5A'],['Card outline','#5A1A22'],['Quiet text','#B8AEAF']];
+let cur=0,dl=null;const say=t=>$('say').textContent=t;
+$('picks').innerHTML=walls.map((w,i)=>`<button data-i="${i}" aria-label="${w[1]}"><img src="wallpapers/${w[0]}.png" alt="" loading="lazy"></button>`).join('');
+$('icons').innerHTML=icons.map(n=>`<button data-n="${n.toLowerCase()}"><img src="icons/${n.toLowerCase()}.png" alt="">${n}</button>`).join('');
+$('home').innerHTML=icons.slice(4).map(n=>`<img src="icons/${n.toLowerCase()}.png" alt="">`).join('');
+$('sw').innerHTML=colours.map(c=>`<button data-c="${c[1]}"><i style="background:${c[1]}"></i>${c[0]}<code>${c[1]}</code></button>`).join('');
+function show(i){cur=i;const w=walls[i];$('wall').src=`wallpapers/${w[0]}.png`;$('wall').alt=w[1]+' wallpaper';$('about').textContent=w[2];
+ $('phone').className='phone '+w[3];$('clock').hidden=w[3]=='apps';$('home').hidden=w[3]!='apps';
+ document.querySelectorAll('#picks button').forEach((b,j)=>b.setAttribute('aria-pressed',j==i))}
+$('picks').onclick=e=>{const b=e.target.closest('button');if(b)show(+b.dataset.i)};
+async function save(path,name){if(!dl)return say('Press and hold the picture to save it.');
+ try{await dl.save({filename:name,data:await(await fetch(path)).blob()});say(name+' saved.')}catch{say('That was not saved. Press and hold the picture instead.')}}
+$('save').onclick=()=>save(`wallpapers/${walls[cur][0]}.png`,walls[cur][0]+'.png');
+$('icons').onclick=e=>{const b=e.target.closest('button');if(b)save(`icons/${b.dataset.n}.png`,b.dataset.n+'.png')};
+$('sw').onclick=async e=>{const b=e.target.closest('button');if(!b)return;const c=b.querySelector('code'),v=b.dataset.c;try{await navigator.clipboard.writeText(v);c.textContent='Copied'}catch{c.textContent=v}setTimeout(()=>c.textContent=v,1200)};
+show(0);
+window.claude?.use?.('downloads').then(d=>{dl=d;$('save').hidden=!d}).catch(()=>{});
+</script></body></html>
